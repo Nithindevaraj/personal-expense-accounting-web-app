@@ -231,16 +231,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-5 pb-12 animate-fade-in">
-      {/* Top Header + Unified Filter Strip */}
-      <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-            Home & Insights
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Daily pulse, quick entry, cashflow analytics, and project drill-downs
-          </p>
-        </div>
+      {/* Unified Filter Strip */}
+      <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3 bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200 shadow-xs">
 
         {/* Unified Filter Strip */}
         <div
@@ -409,67 +401,67 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Executive KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
-            <span>Net Cashflow</span>
-            <Wallet className="w-3.5 h-3.5 text-indigo-500" />
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[11px] font-semibold text-slate-500 block">Net Cashflow</span>
+            <p
+              className={`text-base sm:text-lg font-bold tabular-nums mt-1 ${
+                kpis.net >= 0 ? 'text-slate-900' : 'text-rose-700'
+              }`}
+            >
+              {formatINR(kpis.net)}
+            </p>
+            <span className="text-[10px] text-slate-400">{kpis.count} entries</span>
           </div>
-          <p
-            className={`text-base sm:text-lg font-bold tabular-nums mt-1 ${
-              kpis.net >= 0 ? 'text-slate-900' : 'text-rose-700'
-            }`}
-          >
-            {formatINR(kpis.net)}
-          </p>
-          <span className="text-[10px] text-slate-400">{kpis.count} entries</span>
+          <Wallet className="w-10 h-10 text-indigo-500 shrink-0 animate-kpi-float" />
         </div>
 
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
-            <span>Total Inflow</span>
-            <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[11px] font-semibold text-slate-500 block">Total Inflow</span>
+            <p className="text-base sm:text-lg font-bold text-emerald-700 tabular-nums mt-1">
+              {formatINR(kpis.income)}
+            </p>
+            <span className="text-[10px] text-slate-400">Period revenue</span>
           </div>
-          <p className="text-base sm:text-lg font-bold text-emerald-700 tabular-nums mt-1">
-            {formatINR(kpis.income)}
-          </p>
-          <span className="text-[10px] text-slate-400">Period revenue</span>
+          <TrendingUp className="w-10 h-10 text-emerald-500 shrink-0 animate-kpi-rise" />
         </div>
 
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
-            <span>Total Outflow</span>
-            <TrendingDown className="w-3.5 h-3.5 text-rose-500" />
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[11px] font-semibold text-slate-500 block">Total Outflow</span>
+            <p className="text-base sm:text-lg font-bold text-rose-700 tabular-nums mt-1">
+              {formatINR(kpis.expense)}
+            </p>
+            <span className="text-[10px] text-slate-400">Period spend</span>
           </div>
-          <p className="text-base sm:text-lg font-bold text-rose-700 tabular-nums mt-1">
-            {formatINR(kpis.expense)}
-          </p>
-          <span className="text-[10px] text-slate-400">Period spend</span>
+          <TrendingDown className="w-10 h-10 text-rose-500 shrink-0 animate-kpi-dip" />
         </div>
 
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
-            <span>Net Margin</span>
-            <BarChart3 className="w-3.5 h-3.5 text-amber-500" />
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[11px] font-semibold text-slate-500 block">Net Margin</span>
+            <p
+              className={`text-base sm:text-lg font-bold tabular-nums mt-1 ${
+                kpis.marginPct >= 0 ? 'text-emerald-700' : 'text-rose-700'
+              }`}
+            >
+              {kpis.marginPct}%
+            </p>
+            <span className="text-[10px] text-slate-400">Savings rate</span>
           </div>
-          <p
-            className={`text-base sm:text-lg font-bold tabular-nums mt-1 ${
-              kpis.marginPct >= 0 ? 'text-emerald-700' : 'text-rose-700'
-            }`}
-          >
-            {kpis.marginPct}%
-          </p>
-          <span className="text-[10px] text-slate-400">Savings rate</span>
+          <BarChart3 className="w-10 h-10 text-amber-500 shrink-0 animate-kpi-pulse" />
         </div>
 
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
-            <span>Recurring Burn</span>
-            <Repeat className="w-3.5 h-3.5 text-indigo-500" />
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs col-span-2 sm:col-span-1 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[11px] font-semibold text-slate-500 block">Recurring Burn</span>
+            <p className="text-base sm:text-lg font-bold text-indigo-700 tabular-nums mt-1">
+              {formatINR(kpis.monthlyRecurring)}
+            </p>
+            <span className="text-[10px] text-slate-400">Fixed monthly</span>
           </div>
-          <p className="text-base sm:text-lg font-bold text-indigo-700 tabular-nums mt-1">
-            {formatINR(kpis.monthlyRecurring)}
-          </p>
-          <span className="text-[10px] text-slate-400">Fixed monthly</span>
+          <Repeat className="w-10 h-10 text-indigo-500 shrink-0 animate-kpi-spin" />
         </div>
       </div>
 

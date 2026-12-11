@@ -447,3 +447,70 @@ body {
 .animate-fade-in {
   animation: fadeIn 0.2s ease-out forwards;
 }
+
+@keyframes kpiFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes kpiRise {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(2px, -3px) scale(1.06); }
+}
+
+@keyframes kpiDip {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(2px, 3px) scale(1.06); }
+}
+
+@keyframes kpiPulse {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+@keyframes kpiSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes kpiFlame {
+  0%, 100% { transform: scale(1) rotate(-2deg); filter: drop-shadow(0 0 2px rgb(244 63 94 / 0.35)); }
+  35% { transform: scale(1.12, 1.18) rotate(3deg); filter: drop-shadow(0 0 6px rgb(244 63 94 / 0.65)); }
+  70% { transform: scale(0.96, 1.06) rotate(-1deg); filter: drop-shadow(0 0 4px rgb(251 146 60 / 0.55)); }
+}
+
+.animate-kpi-float {
+  animation: kpiFloat 2.8s ease-in-out infinite;
+}
+
+.animate-kpi-rise {
+  animation: kpiRise 2.4s ease-in-out infinite;
+}
+
+.animate-kpi-dip {
+  animation: kpiDip 2.4s ease-in-out infinite;
+}
+
+.animate-kpi-pulse {
+  animation: kpiPulse 2.2s ease-in-out infinite;
+}
+
+.animate-kpi-spin {
+  animation: kpiSpinSlow 8s linear infinite;
+}
+
+.animate-kpi-flame {
+  transform-origin: bottom center;
+  animation: kpiFlame 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-kpi-float,
+  .animate-kpi-rise,
+  .animate-kpi-dip,
+  .animate-kpi-pulse,
+  .animate-kpi-spin,
+  .animate-kpi-flame {
+    animation: none;
+  }
+}

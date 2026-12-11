@@ -216,9 +216,6 @@ export const DailyPulseTab: React.FC<DailyPulseTabProps> = ({
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-900">Quick-Add Entry</h2>
-              <p className="text-[11px] text-slate-500">
-                Log today&apos;s expense or income in one step
-              </p>
             </div>
           </div>
 
@@ -324,15 +321,10 @@ export const DailyPulseTab: React.FC<DailyPulseTabProps> = ({
         {/* Daily & Monthly Burn */}
         <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
           <div className="flex items-center gap-2 mb-3">
-            <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-rose-500" />
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                Today & Month Burn
-              </h2>
-              <p className="text-[11px] text-slate-500">
-                Live pulse for {formatDate(todayStr)}
-              </p>
-            </div>
+            <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-rose-500 animate-kpi-flame shrink-0" />
+            <h2 className="text-sm sm:text-base font-bold text-slate-900">
+              Today & Month Burn
+            </h2>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -381,14 +373,9 @@ export const DailyPulseTab: React.FC<DailyPulseTabProps> = ({
           <div className="flex items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2">
               <CalendarClock className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
-              <div>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                  Upcoming Recurring
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  Scheduled monthly outflows
-                </p>
-              </div>
+              <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                Upcoming Recurring
+              </h2>
             </div>
             <span className="text-[11px] font-semibold text-slate-400">
               {recurringTransactions.filter((r) => r.type === 'Expense').length} active
@@ -443,14 +430,9 @@ export const DailyPulseTab: React.FC<DailyPulseTabProps> = ({
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
             <ReceiptText className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" />
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                Recent Transactions
-              </h2>
-              <p className="text-[11px] text-slate-500">
-                Latest 8 ledger entries — click any row to edit
-              </p>
-            </div>
+            <h2 className="text-sm sm:text-base font-bold text-slate-900">
+              Recent Transactions
+            </h2>
           </div>
 
           <button
