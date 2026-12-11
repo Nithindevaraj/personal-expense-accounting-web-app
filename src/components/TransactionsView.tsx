@@ -840,8 +840,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         key={t.id}
                         className={`transition-colors border-l-4 ${
                           isIncome
-                            ? 'bg-[#edf7ee]/60 hover:bg-[#e2f2e4] border-l-[#34a853]'
-                            : 'bg-[#fdf2f2]/60 hover:bg-[#fae4e4] border-l-[#ea4335]'
+                            ? 'bg-emerald-50/40 hover:bg-emerald-50/80 border-l-emerald-500'
+                            : 'bg-rose-50/40 hover:bg-rose-50/80 border-l-rose-500'
                         } ${isSelected ? 'ring-2 ring-emerald-500/30' : ''}`}
                       >
                         {/* Checkbox */}
