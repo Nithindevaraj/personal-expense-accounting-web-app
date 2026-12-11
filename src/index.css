@@ -448,29 +448,40 @@ body {
   animation: fadeIn 0.2s ease-out forwards;
 }
 
-@keyframes kpiFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
+@keyframes kpiCoinDrop {
+  0% { transform: translateY(-5px) scale(0.7); opacity: 0; }
+  25% { opacity: 1; }
+  65% { transform: translateY(5px) scale(1); opacity: 1; }
+  85% { transform: translateY(7px) scale(0.6); opacity: 0; }
+  100% { transform: translateY(7px) scale(0.6); opacity: 0; }
 }
 
-@keyframes kpiRise {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(2px, -3px) scale(1.06); }
+@keyframes kpiWalletCatch {
+  0%, 55%, 100% { transform: translateY(0); }
+  72% { transform: translateY(1.5px); }
 }
 
-@keyframes kpiDip {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(2px, 3px) scale(1.06); }
+@keyframes kpiSparkDraw {
+  0% { stroke-dasharray: 28 100; stroke-dashoffset: 28; opacity: 0.3; }
+  20% { opacity: 1; }
+  80% { stroke-dasharray: 45 100; stroke-dashoffset: -100; opacity: 1; }
+  100% { stroke-dasharray: 45 100; stroke-dashoffset: -100; opacity: 0; }
 }
 
-@keyframes kpiPulse {
-  0%, 100% { transform: scale(1); opacity: 0.9; }
-  50% { transform: scale(1.08); opacity: 1; }
+@keyframes kpiArrowPulse {
+  0%, 50%, 100% { opacity: 0.7; transform: scale(1); }
+  75% { opacity: 1; transform: scale(1.06); }
 }
 
-@keyframes kpiSpinSlow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+@keyframes kpiBarWave {
+  0%, 100% { transform: scaleY(0.55); }
+  50% { transform: scaleY(1.15); }
+}
+
+@keyframes kpiRibbonSpin {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.05); }
+  100% { transform: rotate(360deg) scale(1); }
 }
 
 @keyframes kpiFlame {
@@ -479,24 +490,50 @@ body {
   70% { transform: scale(0.96, 1.06) rotate(-1deg); filter: drop-shadow(0 0 4px rgb(251 146 60 / 0.55)); }
 }
 
-.animate-kpi-float {
-  animation: kpiFloat 2.8s ease-in-out infinite;
+.animate-kpi-coin-1 {
+  animation: kpiCoinDrop 2.1s ease-in infinite;
 }
 
-.animate-kpi-rise {
-  animation: kpiRise 2.4s ease-in-out infinite;
+.animate-kpi-coin-2 {
+  animation: kpiCoinDrop 2.1s ease-in 0.55s infinite;
 }
 
-.animate-kpi-dip {
-  animation: kpiDip 2.4s ease-in-out infinite;
+.animate-kpi-coin-3 {
+  animation: kpiCoinDrop 2.1s ease-in 1.1s infinite;
 }
 
-.animate-kpi-pulse {
-  animation: kpiPulse 2.2s ease-in-out infinite;
+.animate-kpi-wallet-catch {
+  transform-origin: center;
+  animation: kpiWalletCatch 2.1s ease-out infinite;
 }
 
-.animate-kpi-spin {
-  animation: kpiSpinSlow 8s linear infinite;
+.animate-kpi-spark-draw {
+  animation: kpiSparkDraw 2.2s ease-in-out infinite;
+}
+
+.animate-kpi-arrow-pulse {
+  transform-origin: center;
+  animation: kpiArrowPulse 2.2s ease-in-out infinite;
+}
+
+.animate-kpi-bar-1 {
+  transform-origin: 9px 17px;
+  animation: kpiBarWave 1.6s ease-in-out infinite;
+}
+
+.animate-kpi-bar-2 {
+  transform-origin: 14px 17px;
+  animation: kpiBarWave 1.6s ease-in-out 0.35s infinite;
+}
+
+.animate-kpi-bar-3 {
+  transform-origin: 19px 17px;
+  animation: kpiBarWave 1.6s ease-in-out 0.7s infinite;
+}
+
+.animate-kpi-ribbon-spin {
+  transform-origin: center;
+  animation: kpiRibbonSpin 3.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 
 .animate-kpi-flame {
@@ -505,11 +542,16 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-kpi-float,
-  .animate-kpi-rise,
-  .animate-kpi-dip,
-  .animate-kpi-pulse,
-  .animate-kpi-spin,
+  .animate-kpi-coin-1,
+  .animate-kpi-coin-2,
+  .animate-kpi-coin-3,
+  .animate-kpi-wallet-catch,
+  .animate-kpi-spark-draw,
+  .animate-kpi-arrow-pulse,
+  .animate-kpi-bar-1,
+  .animate-kpi-bar-2,
+  .animate-kpi-bar-3,
+  .animate-kpi-ribbon-spin,
   .animate-kpi-flame {
     animation: none;
   }

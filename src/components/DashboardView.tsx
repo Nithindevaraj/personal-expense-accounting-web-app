@@ -1,15 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
-  BarChart3,
   CalendarRange,
   ChevronDown,
   Layers,
-  Repeat,
-  TrendingDown,
   TrendingUp,
-  Wallet,
 } from 'lucide-react';
+import {
+  AnimatedGrowthSparkIcon,
+  AnimatedMarginBarsIcon,
+  AnimatedOutflowSparkIcon,
+  AnimatedRibbonRepeatIcon,
+  AnimatedWalletCoinsIcon,
+} from './insights/AnimatedKpiIcons';
 import type {
   Project,
   RecurringTransaction,
@@ -413,7 +416,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </p>
             <span className="text-[10px] text-slate-400">{kpis.count} entries</span>
           </div>
-          <Wallet className="w-7 h-7 sm:w-8 sm:h-8 text-indigo-500 shrink-0 animate-kpi-float" />
+          <AnimatedWalletCoinsIcon className="w-7 h-7 sm:w-8 sm:h-8 text-indigo-500 shrink-0" />
         </div>
 
         <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-1.5 sm:gap-2">
@@ -424,7 +427,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </p>
             <span className="text-[10px] text-slate-400">Period revenue</span>
           </div>
-          <TrendingUp className="w-7 h-7 sm:w-8 sm:h-8 text-emerald-500 shrink-0 animate-kpi-rise" />
+          <AnimatedGrowthSparkIcon className="w-7 h-7 sm:w-8 sm:h-8 text-emerald-500 shrink-0" />
         </div>
 
         <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-1.5 sm:gap-2">
@@ -435,7 +438,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </p>
             <span className="text-[10px] text-slate-400">Period spend</span>
           </div>
-          <TrendingDown className="w-7 h-7 sm:w-8 sm:h-8 text-rose-500 shrink-0 animate-kpi-dip" />
+          <AnimatedOutflowSparkIcon className="w-7 h-7 sm:w-8 sm:h-8 text-rose-500 shrink-0" />
         </div>
 
         <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-1.5 sm:gap-2">
@@ -450,7 +453,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </p>
             <span className="text-[10px] text-slate-400">Savings rate</span>
           </div>
-          <BarChart3 className="w-7 h-7 sm:w-8 sm:h-8 text-amber-500 shrink-0 animate-kpi-pulse" />
+          <AnimatedMarginBarsIcon className="w-7 h-7 sm:w-8 sm:h-8 text-amber-500 shrink-0" />
         </div>
 
         <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200 shadow-xs col-span-2 sm:col-span-1 flex items-center justify-between gap-1.5 sm:gap-2">
@@ -461,7 +464,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </p>
             <span className="text-[10px] text-slate-400">Fixed monthly</span>
           </div>
-          <Repeat className="w-7 h-7 sm:w-8 sm:h-8 text-indigo-500 shrink-0 animate-kpi-spin" />
+          <AnimatedRibbonRepeatIcon className="w-7 h-7 sm:w-8 sm:h-8 text-indigo-500 shrink-0" />
         </div>
       </div>
 
