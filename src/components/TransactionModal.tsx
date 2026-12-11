@@ -75,7 +75,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         setDate(getTodayString());
         setAmount('');
         setCategory(expenseCategories[0] || 'Purchase');
-        setTag(firstParent?.name || '');
+        setTag(firstParent?.name || 'General Transactions');
         setSubTag(null);
         setDescription('');
         setNotes('');
@@ -313,8 +313,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 Project
               </label>
               <select
-                required
-                value={subTag ? `${tag}:::${subTag}` : tag}
+                value={subTag ? `${tag}:::${subTag}` : tag || 'General Transactions'}
                 onChange={(e) => {
                   const val = e.target.value;
                   if (val.includes(':::')) {
@@ -328,8 +327,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 }}
                 className="w-full px-3 py-2.5 sm:py-2 text-base sm:text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden font-semibold text-slate-800"
               >
+                <option value="General Transactions">(No Project)</option>
                 {editingTransaction &&
                   tag &&
+                  tag !== 'General Transactions' &&
                   !projects.some((p) =>
                     subTag
                       ? p.parentId && p.name === subTag
