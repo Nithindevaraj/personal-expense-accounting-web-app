@@ -1,5 +1,5 @@
 // Personal Accounting & Expense Manager - PWA Service Worker
-const CACHE_NAME = 'expense-app-cache-v90';
+const CACHE_NAME = 'expense-app-cache-v91';
 
 const PRECACHE_ASSETS = [
   './',
@@ -44,15 +44,19 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
 
-  // Only handle GET requests and http/https schemes
-  if (request.method !== 'GET' || !request.url.startsWith('http')) {
+  // Only handle same-origin GET requests over http/https
+  if (
+    request.method !== 'GET' ||
+    !request.url.startsWith('http') ||
+    new URL(request.url).origin !== self.location.origin
+  ) {
     return;
   }
 
-  // 1. Navigation requests (HTML): Network first with fallback to cached index.html
+  // 1. Navigation requests (HTML): Network first (bypass HTTP cache) with fallback to cached index.html
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then((response) => {
           if (response && response.status === 200) {
             const copy = response.clone();
