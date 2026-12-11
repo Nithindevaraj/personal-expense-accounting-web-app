@@ -102,7 +102,9 @@ export async function saveCategoriesToSupabase(updates: {
   }
 }
 
-export async function getAccountsFromSupabase(): Promise<Account[]> {
+export async function getAccountsFromSupabase(options?: {
+  skipWriteBack?: boolean;
+}): Promise<Account[]> {
   if (!isSupabaseConfigured) return getStoredAccounts();
 
   const {
@@ -200,6 +202,8 @@ export async function getAccountsFromSupabase(): Promise<Account[]> {
     console.error('Error querying company_members from Supabase:', err);
   }
 
+  let remoteCachedAccounts: Account[] = [];
+
   // 3. Fallback: Check user_settings table for legacy cached accounts
   try {
     const { data: ownData } = await supabase
@@ -208,11 +212,14 @@ export async function getAccountsFromSupabase(): Promise<Account[]> {
       .eq('user_id', user.id)
       .maybeSingle();
 
-    const ownAccounts = Array.isArray((ownData as { accounts?: unknown } | null)?.accounts)
-      ? ((ownData as { accounts: Account[] }).accounts).filter(
-          (a) => !(a.id === 'default' && a.name === 'Demo company') && !deletedCompanyIds.has(a.id)
-        )
+    const rawOwnAccounts = Array.isArray((ownData as { accounts?: unknown } | null)?.accounts)
+      ? (ownData as { accounts: Account[] }).accounts
       : [];
+    remoteCachedAccounts = rawOwnAccounts;
+
+    const ownAccounts = rawOwnAccounts.filter(
+      (a) => !(a.id === 'default' && a.name === 'Demo company') && !deletedCompanyIds.has(a.id)
+    );
 
     for (const acc of ownAccounts) {
       if (!deletedCompanyIds.has(acc.id) && !verifiedMap.has(acc.id) && (!acc.ownerId || acc.ownerId === user.id)) {
@@ -241,15 +248,13 @@ export async function getAccountsFromSupabase(): Promise<Account[]> {
 
   // Persist updated list to local cache
   saveStoredAccounts(finalAccounts);
-  if (finalAccounts.length > 0) {
-    // Background async sync so we do not block or loop getAccountsFromSupabase caller
+
+  // Only write back to Supabase when accounts actually changed (prevents Realtime feedback loops)
+  const hasAccountsDelta =
+    JSON.stringify(finalAccounts) !== JSON.stringify(remoteCachedAccounts);
+  if (!options?.skipWriteBack && hasAccountsDelta) {
     setTimeout(() => {
       void saveAccountsToSupabase(finalAccounts);
-    }, 0);
-  } else {
-    // If all accounts are deleted, clean Supabase user_settings cache immediately
-    setTimeout(() => {
-      void saveAccountsToSupabase([]);
     }, 0);
   }
 

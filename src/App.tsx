@@ -369,6 +369,7 @@ export const App: React.FC = () => {
     let assignmentChannel: ReturnType<typeof supabase.channel> | null = null;
     let codeAssignmentChannel: ReturnType<typeof supabase.channel> | null = null;
     let globalTeamChannel: ReturnType<typeof supabase.channel> | null = null;
+    let lastUserSettingsRealtimeAt = 0;
     if (isSupabaseConfigured) {
       // Global broadcast channel for instant multi-device team member synchronization
       globalTeamChannel = supabase
@@ -480,9 +481,13 @@ export const App: React.FC = () => {
             filter: `user_id=eq.${user.id}`,
           },
           () => {
+            const nowMs = Date.now();
+            if (nowMs - lastUserSettingsRealtimeAt < 2000) return;
+            lastUserSettingsRealtimeAt = nowMs;
+
             Promise.all([
               getCategoriesFromSupabase(),
-              getAccountsFromSupabase(),
+              getAccountsFromSupabase({ skipWriteBack: true }),
               getRecurringFromSupabase(),
               getTeamMembersFromSupabase(),
             ])
