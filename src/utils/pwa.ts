@@ -45,11 +45,38 @@ export function registerServiceWorker() {
 
   const doRegister = () => {
     const swUrl = './sw.js';
+    let refreshing = false;
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+
     navigator.serviceWorker
-      .register(swUrl)
+      .register(swUrl, { updateViaCache: 'none' })
       .then((registration) => {
         console.log('[PWA] ServiceWorker registered successfully with scope:', registration.scope);
-        // Periodic update check
+
+        // If a waiting worker already exists, activate it immediately
+        if (registration.waiting) {
+          registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+
+        // Check for updates immediately, on app focus/resume, and periodically
+        const checkForUpdates = () => {
+          registration.update().catch(() => {});
+        };
+        checkForUpdates();
+
+        window.addEventListener('focus', checkForUpdates);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            checkForUpdates();
+          }
+        });
+        window.setInterval(checkForUpdates, 5 * 60 * 1000);
+
         registration.addEventListener('updatefound', () => {
           const installingWorker = registration.installing;
           if (installingWorker) {
@@ -58,7 +85,8 @@ export function registerServiceWorker() {
                 installingWorker.state === 'installed' &&
                 navigator.serviceWorker.controller
               ) {
-                console.log('[PWA] New content is available; please refresh.');
+                console.log('[PWA] New version installed; activating update...');
+                installingWorker.postMessage({ type: 'SKIP_WAITING' });
               }
             });
           }
