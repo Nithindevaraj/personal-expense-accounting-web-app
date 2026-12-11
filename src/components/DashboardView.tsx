@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   TrendingUp,
   TrendingDown,
@@ -9,6 +9,7 @@ import {
   PieChart as PieIcon,
   BarChart2,
   ExternalLink,
+  ChevronDown,
 } from 'lucide-react';
 import type { Project, Transaction } from '../types';
 import { formatINR, formatDate } from '../utils/formatters';
@@ -40,6 +41,21 @@ const CATEGORY_COLORS = [
   '#e11d48', '#64748b'
 ];
 
+const MONTHS = [
+  { value: 1, short: 'Jan', label: 'January' },
+  { value: 2, short: 'Feb', label: 'February' },
+  { value: 3, short: 'Mar', label: 'March' },
+  { value: 4, short: 'Apr', label: 'April' },
+  { value: 5, short: 'May', label: 'May' },
+  { value: 6, short: 'Jun', label: 'June' },
+  { value: 7, short: 'Jul', label: 'July' },
+  { value: 8, short: 'Aug', label: 'August' },
+  { value: 9, short: 'Sep', label: 'September' },
+  { value: 10, short: 'Oct', label: 'October' },
+  { value: 11, short: 'Nov', label: 'November' },
+  { value: 12, short: 'Dec', label: 'December' },
+] as const;
+
 export const DashboardView: React.FC<DashboardViewProps> = ({
   transactions,
   projects,
@@ -47,24 +63,42 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigateToProjects,
   onEditTransaction,
 }) => {
-  const [timeRange, setTimeRange] = useState<'all' | 'this_year' | 'this_month' | 'last_30_days'>('last_30_days');
+  const [timeRange, setTimeRange] = useState<'all' | 'period' | 'last_30_days'>('last_30_days');
+  const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<'month' | 'year' | null>(null);
   const [currentDate] = useState(() => new Date());
+  const dropdownContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openDropdown) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        dropdownContainerRef.current &&
+        !dropdownContainerRef.current.contains(e.target as Node)
+      ) {
+        setOpenDropdown(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [openDropdown]);
+
+  // Available years from transactions + current year (sorted descending)
+  const availableYears = useMemo(() => {
+    const years = new Set<number>([currentDate.getFullYear()]);
+    for (const t of transactions) {
+      if (t.date && t.date.length >= 4) {
+        const y = parseInt(t.date.slice(0, 4), 10);
+        if (!Number.isNaN(y)) years.add(y);
+      }
+    }
+    return Array.from(years).sort((a, b) => b - a);
+  }, [transactions, currentDate]);
 
   // Filtered transactions based on selected range
   const filteredTransactions = useMemo(() => {
     if (timeRange === 'all') return transactions;
-
-    if (timeRange === 'this_year') {
-      const currentYear = String(currentDate.getFullYear());
-      return transactions.filter((t) => t.date.startsWith(currentYear));
-    }
-
-    if (timeRange === 'this_month') {
-      const currentYear = currentDate.getFullYear();
-      const currentMonth = String(currentDate.getMonth() + 1).padStart(2, '0');
-      const prefix = `${currentYear}-${currentMonth}`;
-      return transactions.filter((t) => t.date.startsWith(prefix));
-    }
 
     if (timeRange === 'last_30_days') {
       const cutoff = new Date(currentDate.getTime() - 30 * 24 * 60 * 60 * 1000);
@@ -72,8 +106,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       return transactions.filter((t) => t.date >= cutoffStr);
     }
 
-    return transactions;
-  }, [transactions, timeRange, currentDate]);
+    // Period filtering: month and/or year
+    const effectiveYear = selectedYear ?? currentDate.getFullYear();
+    if (selectedMonth !== null) {
+      const prefix = `${effectiveYear}-${String(selectedMonth).padStart(2, '0')}`;
+      return transactions.filter((t) => t.date.startsWith(prefix));
+    }
+
+    const yearPrefix = `${effectiveYear}-`;
+    return transactions.filter((t) => t.date.startsWith(yearPrefix));
+  }, [transactions, timeRange, selectedMonth, selectedYear, currentDate]);
 
   // Aggregate Key Metrics
   const metrics = useMemo(() => {
@@ -192,28 +234,181 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </h1>
         </div>
 
-        {/* Range Buttons (Smooth horizontal scroll on mobile) */}
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 overflow-x-auto no-scrollbar w-full sm:w-auto">
-          {(
-            [
-              { key: 'last_30_days', label: 'Last 30 Days' },
-              { key: 'this_month', label: 'This Month' },
-              { key: 'this_year', label: 'This Year' },
-              { key: 'all', label: 'All Time' },
-            ] as const
-          ).map(({ key, label }) => (
+        {/* Range Buttons + Month/Year Dropdowns */}
+        <div ref={dropdownContainerRef} className="relative w-full sm:w-auto">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 overflow-x-auto no-scrollbar w-full sm:w-auto">
             <button
-              key={key}
-              onClick={() => setTimeRange(key)}
+              type="button"
+              onClick={() => {
+                setTimeRange('last_30_days');
+                setSelectedMonth(null);
+                setSelectedYear(null);
+                setOpenDropdown(null);
+              }}
               className={`px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg transition-all cursor-pointer shrink-0 whitespace-nowrap ${
-                timeRange === key
+                timeRange === 'last_30_days'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {label}
+              L.30Days
             </button>
-          ))}
+
+            <button
+              type="button"
+              onClick={() => {
+                if (timeRange !== 'period') {
+                  setTimeRange('period');
+                  if (selectedMonth === null) {
+                    setSelectedMonth(currentDate.getMonth() + 1);
+                  }
+                }
+                setOpenDropdown((prev) => (prev === 'month' ? null : 'month'));
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+                timeRange === 'period' && selectedMonth !== null
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <span>
+                {timeRange === 'period' && selectedMonth !== null
+                  ? MONTHS.find((m) => m.value === selectedMonth)?.short ?? 'This Month'
+                  : 'This Month'}
+              </span>
+              <ChevronDown
+                className={`w-3 h-3 transition-transform ${
+                  openDropdown === 'month' ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (timeRange !== 'period') {
+                  setTimeRange('period');
+                  if (selectedYear === null) {
+                    setSelectedYear(currentDate.getFullYear());
+                  }
+                }
+                setOpenDropdown((prev) => (prev === 'year' ? null : 'year'));
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+                timeRange === 'period' && selectedYear !== null
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <span>
+                {timeRange === 'period' && selectedYear !== null
+                  ? String(selectedYear)
+                  : 'This Year'}
+              </span>
+              <ChevronDown
+                className={`w-3 h-3 transition-transform ${
+                  openDropdown === 'year' ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTimeRange('all');
+                setSelectedMonth(null);
+                setSelectedYear(null);
+                setOpenDropdown(null);
+              }}
+              className={`px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+                timeRange === 'all'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              All Time
+            </button>
+          </div>
+
+          {openDropdown === 'month' && (
+            <div className="absolute right-0 mt-1.5 w-56 bg-white rounded-xl border border-slate-200 shadow-lg p-2 z-30">
+              <button
+                type="button"
+                onClick={() => {
+                  setTimeRange('period');
+                  setSelectedMonth(null);
+                  setOpenDropdown(null);
+                }}
+                className={`w-full text-left px-2.5 py-1.5 mb-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  timeRange === 'period' && selectedMonth === null
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                All Months (Whole Year)
+              </button>
+              <div className="grid grid-cols-3 gap-1">
+                {MONTHS.map((m) => (
+                  <button
+                    key={m.value}
+                    type="button"
+                    onClick={() => {
+                      setTimeRange('period');
+                      setSelectedMonth(m.value);
+                      setOpenDropdown(null);
+                    }}
+                    className={`px-2 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer text-center ${
+                      timeRange === 'period' && selectedMonth === m.value
+                        ? 'bg-slate-900 text-white font-semibold'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {m.short}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {openDropdown === 'year' && (
+            <div className="absolute right-0 mt-1.5 w-40 bg-white rounded-xl border border-slate-200 shadow-lg p-1.5 z-30">
+              <button
+                type="button"
+                onClick={() => {
+                  setTimeRange('period');
+                  setSelectedYear(null);
+                  setOpenDropdown(null);
+                }}
+                className={`w-full text-left px-2.5 py-1.5 mb-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  timeRange === 'period' && selectedYear === null
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                Current ({currentDate.getFullYear()})
+              </button>
+              <div className="max-h-48 overflow-y-auto space-y-0.5">
+                {availableYears.map((year) => (
+                  <button
+                    key={year}
+                    type="button"
+                    onClick={() => {
+                      setTimeRange('period');
+                      setSelectedYear(year);
+                      setOpenDropdown(null);
+                    }}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                      timeRange === 'period' && selectedYear === year
+                        ? 'bg-slate-900 text-white font-semibold'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {year}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
