@@ -1058,65 +1058,68 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             {items.map((item) => (
                               <div
                                 key={item.id}
-                                className="flex items-center justify-between gap-3 p-3 bg-white/80 text-xs"
+                                className={`p-3 text-xs space-y-1.5 border-l-4 ${
+                                  item.type === 'Income'
+                                    ? 'bg-emerald-50/40 border-l-emerald-500'
+                                    : 'bg-rose-50/40 border-l-rose-500'
+                                }`}
                               >
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <span
-                                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                                        item.type === 'Income'
-                                          ? 'bg-emerald-100 text-emerald-800'
-                                          : 'bg-rose-100 text-rose-800'
-                                      }`}
+                                {/* Top row: Schedule on one line + Edit/Delete top-right */}
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-slate-900 whitespace-nowrap">
+                                    {formatDayOrdinal(item.dayOfMonth)} of every month
+                                  </span>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleStartEditRecurring(item)}
+                                      className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                                      title="Edit recurring transaction"
                                     >
-                                      {item.type}
-                                    </span>
-                                    <span className="font-bold text-slate-900">
-                                      {formatDayOrdinal(item.dayOfMonth)} of every month
-                                    </span>
-                                    {item.subTag && (
-                                      <>
-                                        <span className="text-slate-400">•</span>
-                                        <span className="font-semibold text-indigo-700">
-                                          {item.subTag}
-                                        </span>
-                                      </>
-                                    )}
-                                    <span className="text-slate-400">•</span>
-                                    <span className="text-slate-600">{item.category}</span>
+                                      <Edit2 className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => onDeleteRecurring(item.id)}
+                                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                      title="Delete recurring transaction"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
                                   </div>
-                                  {(item.description || item.notes) && (
-                                    <p className="text-[11px] text-slate-500 mt-1 truncate">
-                                      {item.description}
-                                      {item.description && item.notes ? ' — ' : ''}
-                                      {item.notes}
-                                    </p>
-                                  )}
                                 </div>
-                                <div className="flex items-center gap-2.5 shrink-0">
+
+                                {/* Bottom row: Category + Description left, Amount bottom-right */}
+                                <div className="flex items-end justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="text-slate-700 font-medium">
+                                        {item.category}
+                                      </span>
+                                      {item.subTag && (
+                                        <>
+                                          <span className="text-slate-400">•</span>
+                                          <span className="font-semibold text-indigo-700">
+                                            {item.subTag}
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+                                    {(item.description || item.notes) && (
+                                      <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                                        {item.description}
+                                        {item.description && item.notes ? ' — ' : ''}
+                                        {item.notes}
+                                      </p>
+                                    )}
+                                  </div>
                                   <span
-                                    className={`font-bold ${
+                                    className={`font-bold tabular-nums shrink-0 ${
                                       item.type === 'Income' ? 'text-emerald-700' : 'text-rose-700'
                                     }`}
                                   >
                                     {formatINR(item.amount)}
                                   </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleStartEditRecurring(item)}
-                                    className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
-                                    title="Edit recurring transaction"
-                                  >
-                                    <Edit2 className="w-3.5 h-3.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => onDeleteRecurring(item.id)}
-                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                    title="Delete recurring transaction"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
                                 </div>
                               </div>
                             ))}

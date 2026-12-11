@@ -58,6 +58,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>(initialFilter?.type || 'all');
+  const [divisionFilter, setDivisionFilter] = useState<string>('all');
   const [tagFilter, setTagFilter] = useState<string>(
     initialFilter?.noProject
       ? '__no_project__'
@@ -88,6 +89,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const activeFilterCount = useMemo(() => {
     let count = 0;
     if (typeFilter !== 'all') count++;
+    if (divisionFilter !== 'all') count++;
     if (tagFilter !== 'all') count++;
     if (categoryFilter !== 'all') count++;
     if (dateFilterMode === 'month') {
@@ -97,7 +99,29 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       if (toDate) count++;
     }
     return count;
-  }, [typeFilter, tagFilter, categoryFilter, dateFilterMode, selectedMonth, fromDate, toDate]);
+  }, [typeFilter, divisionFilter, tagFilter, categoryFilter, dateFilterMode, selectedMonth, fromDate, toDate]);
+
+  // Unique divisions from top-level projects
+  const divisions = useMemo(() => {
+    const set = new Set<string>();
+    projects.forEach((p) => {
+      if (!p.parentId && p.division && p.division.trim()) {
+        set.add(p.division.trim());
+      }
+    });
+    return Array.from(set).sort();
+  }, [projects]);
+
+  // Map project name -> division for fast filtering
+  const projectDivisionMap = useMemo(() => {
+    const map = new Map<string, string>();
+    projects.forEach((p) => {
+      if (!p.parentId) {
+        map.set(p.name, p.division?.trim() || '');
+      }
+    });
+    return map;
+  }, [projects]);
 
   // Combined categories for the filter dropdown
   const allCategories = useMemo(() => {
@@ -109,6 +133,15 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     return transactions.filter((t) => {
       // Type
       if (typeFilter !== 'all' && t.type !== typeFilter) return false;
+      // Division
+      if (divisionFilter !== 'all') {
+        const div = t.tag ? projectDivisionMap.get(t.tag) || '' : '';
+        if (divisionFilter === '__no_division__') {
+          if (div) return false;
+        } else if (div !== divisionFilter) {
+          return false;
+        }
+      }
       // Tag (supports "__no_project__", "Parent", or "Parent:::SubProject")
       if (tagFilter !== 'all') {
         if (tagFilter === '__no_project__') {
@@ -150,7 +183,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       }
       return true;
     });
-  }, [transactions, typeFilter, tagFilter, spenderFilter, categoryFilter, dateFilterMode, selectedMonth, fromDate, toDate, searchTerm]);
+  }, [transactions, typeFilter, divisionFilter, projectDivisionMap, tagFilter, spenderFilter, categoryFilter, dateFilterMode, selectedMonth, fromDate, toDate, searchTerm]);
 
   // Sorting Logic
   const sorted = useMemo(() => {
@@ -413,12 +446,35 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </div>
         </div>
 
-        {/* 3. Detailed Filters (Project, Category, Date Range / Month) */}
+        {/* 3. Detailed Filters (Division, Project, Category, Date Range / Month) */}
         <div
           className={`${
             isFiltersOpen ? 'grid' : 'hidden'
-          } sm:grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100`}
+          } sm:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100`}
         >
+          {/* Division Filter */}
+          <div>
+            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+              Division
+            </label>
+            <select
+              value={divisionFilter}
+              onChange={(e) => {
+                setDivisionFilter(e.target.value);
+                setTagFilter('all');
+              }}
+              className="w-full px-3 py-2 text-base sm:text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-medium text-slate-700"
+            >
+              <option value="all">All Divisions</option>
+              {divisions.map((div) => (
+                <option key={div} value={div}>
+                  {div}
+                </option>
+              ))}
+              <option value="__no_division__">No Division</option>
+            </select>
+          </div>
+
           {/* Project Filter */}
           <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
@@ -431,7 +487,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             >
               <option value="all">All Projects</option>
               {projects
-                .filter((p) => !p.parentId)
+                .filter((p) => {
+                  if (p.parentId) return false;
+                  if (divisionFilter === 'all') return true;
+                  const div = p.division?.trim() || '';
+                  return divisionFilter === '__no_division__' ? !div : div === divisionFilter;
+                })
                 .map((p) => {
                   const subs = projects.filter((s) => s.parentId === p.id);
                   if (subs.length === 0) {
@@ -746,7 +807,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               {/* Table Header matching the 9 Sheet Columns + Actions */}
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[11px]">
-                  <th className="p-3 w-10 text-center">
+                  <th className="px-2 py-3 w-8 text-center">
                     <button
                       type="button"
                       onClick={handleToggleSelectAll}
@@ -768,9 +829,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         setSortAsc(true);
                       }
                     }}
-                    className="p-3 w-16 cursor-pointer hover:text-slate-900 select-none"
+                    className="px-1.5 py-3 w-11 cursor-pointer hover:text-slate-900 select-none whitespace-nowrap"
                   >
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-0.5">
                       <span>Sl.No</span>
                       <ArrowUpDown className="w-3 h-3 text-slate-400" />
                     </div>
@@ -784,7 +845,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         setSortAsc(true);
                       }
                     }}
-                    className="p-3 w-28 cursor-pointer hover:text-slate-900 select-none"
+                    className="px-2.5 py-3 w-24 cursor-pointer hover:text-slate-900 select-none"
                   >
                     <div className="flex items-center gap-1">
                       <span>Date</span>
@@ -845,7 +906,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         } ${isSelected ? 'ring-2 ring-emerald-500/30' : ''}`}
                       >
                         {/* Checkbox */}
-                        <td className="p-3 text-center">
+                        <td className="px-2 py-3 text-center">
                           <button
                             type="button"
                             onClick={() => handleToggleSelectOne(t.id)}
@@ -860,12 +921,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         </td>
 
                         {/* Sl.No */}
-                        <td className="p-3 font-mono text-slate-500 font-bold">
+                        <td className="px-1.5 py-3 font-mono text-slate-500 font-bold">
                           {t.slNo}
                         </td>
 
                         {/* Date */}
-                        <td className="p-3 text-slate-700 whitespace-nowrap">
+                        <td className="px-2.5 py-3 text-slate-700 whitespace-nowrap">
                           {formatDate(t.date)}
                         </td>
 
