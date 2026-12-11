@@ -30,7 +30,7 @@ import {
   type TeamMember,
   type Transaction,
 } from '../types';
-import { formatINR } from '../utils/formatters';
+import { formatINR, getTodayString } from '../utils/formatters';
 
 interface ProjectsViewProps {
   projects: Project[];
@@ -62,8 +62,8 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
   // Replicating Google Sheet Cells B2 and C2: "Date Range - From - To"
   const [fromDate, setFromDate] = useState<string>('');
   const [toDate, setToDate] = useState<string>('');
-  const [dateFilterMode, setDateFilterMode] = useState<'range' | 'month'>('range');
-  const [selectedMonth, setSelectedMonth] = useState<string>('');
+  const [dateFilterMode, setDateFilterMode] = useState<'range' | 'month'>('month');
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getTodayString().slice(0, 7));
   const [viewMode, setViewMode] = useState<'active' | 'archive'>('active');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);

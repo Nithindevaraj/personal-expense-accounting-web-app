@@ -19,7 +19,7 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import type { Project, TeamMember, Transaction, TransactionType } from '../types';
-import { formatINR, formatDate, transactionsToCSV } from '../utils/formatters';
+import { formatINR, formatDate, getTodayString, transactionsToCSV } from '../utils/formatters';
 import { canModifyTransaction } from '../utils/projectPermissions';
 
 interface TransactionsViewProps {
@@ -67,8 +67,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [fromDate, setFromDate] = useState<string>('');
   const [toDate, setToDate] = useState<string>('');
-  const [dateFilterMode, setDateFilterMode] = useState<'range' | 'month'>('range');
-  const [selectedMonth, setSelectedMonth] = useState<string>('');
+  const [dateFilterMode, setDateFilterMode] = useState<'range' | 'month'>('month');
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getTodayString().slice(0, 7));
   const [sortField, setSortField] = useState<'slNo' | 'date' | 'amount'>('slNo');
   const [sortAsc, setSortAsc] = useState<boolean>(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
