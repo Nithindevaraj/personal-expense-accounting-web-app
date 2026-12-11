@@ -109,8 +109,11 @@ export const CompanyManagerView: React.FC<CompanyManagerViewProps> = ({
             <Building2 className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-base sm:text-lg font-bold text-slate-900">
-              Company Accounts
+            <h1 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+              <span>Company Accounts</span>
+              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">
+                {accounts.length}
+              </span>
             </h1>
           </div>
         </div>
@@ -131,25 +134,6 @@ export const CompanyManagerView: React.FC<CompanyManagerViewProps> = ({
 
       {/* Available Company Accounts List */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
-            <span>Your Company Accounts</span>
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">
-              {accounts.length}
-            </span>
-          </h2>
-          {!showCreateForm && (
-            <button
-              type="button"
-              onClick={() => setShowCreateForm(true)}
-              className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Create New</span>
-            </button>
-          )}
-        </div>
-
         {accounts.length > 0 ? (
           <div className="grid gap-2 sm:grid-cols-1">
             {accounts.map((comp) => {
@@ -163,13 +147,13 @@ export const CompanyManagerView: React.FC<CompanyManagerViewProps> = ({
               return (
                 <div
                   key={comp.id}
-                  className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                  className={`p-3.5 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
                     isSelected
                       ? 'border-indigo-500 bg-indigo-50/50 shadow-xs'
                       : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
                   }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-start sm:items-center gap-3 min-w-0">
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                         isSelected
@@ -179,13 +163,13 @@ export const CompanyManagerView: React.FC<CompanyManagerViewProps> = ({
                     >
                       <Building2 className="w-5 h-5" />
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                        <p className="text-xs sm:text-sm font-bold text-slate-900 break-words">
                           {comp.name}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 mt-0.5">
                         <span className="font-semibold text-indigo-600">{roleLabel}</span>
                         {comp.companyCode && (
                           <span className="font-mono bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded text-[10px] font-bold">
@@ -197,7 +181,7 @@ export const CompanyManagerView: React.FC<CompanyManagerViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center justify-end gap-1.5 shrink-0">
                     {onDeleteCompany && (isCreator || memberRole === 'admin') && (
                       confirmDeleteId === comp.id ? (
                         <div className="flex items-center gap-1">
@@ -240,7 +224,7 @@ export const CompanyManagerView: React.FC<CompanyManagerViewProps> = ({
                           : 'bg-slate-900 hover:bg-slate-800 text-white'
                       }`}
                     >
-                      <span>{isSelected ? 'Open Workspace' : 'Switch & Open'}</span>
+                      <span>{isSelected ? 'Selected' : 'Select'}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>

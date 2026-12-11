@@ -18,7 +18,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
-import type { Project, TeamMember, Transaction } from '../types';
+import type { Project, RecurringTransaction, TeamMember, Transaction } from '../types';
 import type { LedgerNavigationFilter } from './insights/insightsTypes';
 import { formatINR, formatDate, getTodayString, transactionsToCSV } from '../utils/formatters';
 import { canModifyTransaction } from '../utils/projectPermissions';
@@ -31,6 +31,7 @@ interface TransactionsViewProps {
   initialFilter?: LedgerNavigationFilter;
   currentUserId?: string;
   teamMembers?: TeamMember[];
+  recurringTransactions?: RecurringTransaction[];
   activeAccountId?: string;
   onOpenNewTransaction: () => void;
   onEditTransaction: (t: Transaction) => void;
@@ -48,6 +49,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   initialFilter,
   currentUserId,
   teamMembers,
+  recurringTransactions = [],
   activeAccountId,
   onOpenNewTransaction,
   onEditTransaction,
@@ -127,6 +129,20 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const allCategories = useMemo(() => {
     return Array.from(new Set([...incomeCategories, ...expenseCategories])).sort();
   }, [incomeCategories, expenseCategories]);
+
+  // Identify transactions that match an active recurring rule
+  const isRecurringTransaction = useMemo(() => {
+    const keys = new Set(
+      recurringTransactions.map(
+        (r) =>
+          `${r.type}|${r.category}|${Number(r.amount)}|${r.tag || ''}|${(r.description || '').trim()}`
+      )
+    );
+    return (t: Transaction) =>
+      keys.has(
+        `${t.type}|${t.category}|${Number(t.amount)}|${t.tag || ''}|${(t.description || '').trim()}`
+      );
+  }, [recurringTransactions]);
 
   // Filtering Logic
   const filtered = useMemo(() => {
@@ -680,14 +696,24 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       </span>
                     </div>
 
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
-                        isIncome
-                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-300/80'
-                          : 'bg-rose-100 text-rose-800 border border-rose-300/80'
-                      }`}
-                    >
-                      {t.type}
+                    <span className="relative inline-flex items-center">
+                      {isRecurringTransaction(t) && (
+                        <span
+                          title="Recurring transaction"
+                          className="absolute -top-2 -left-1.5 text-[11px] font-black text-blue-600 leading-none select-none"
+                        >
+                          R
+                        </span>
+                      )}
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
+                          isIncome
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300/80'
+                            : 'bg-rose-100 text-rose-800 border border-rose-300/80'
+                        }`}
+                      >
+                        {t.type}
+                      </span>
                     </span>
                   </div>
 
@@ -932,14 +958,24 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
                         {/* Income / Expense Badge */}
                         <td className="p-3">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold ${
-                              isIncome
-                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                : 'bg-rose-100 text-rose-800 border border-rose-300'
-                            }`}
-                          >
-                            {t.type}
+                          <span className="relative inline-flex items-center">
+                            {isRecurringTransaction(t) && (
+                              <span
+                                title="Recurring transaction"
+                                className="absolute -top-2 -left-1.5 text-[11px] font-black text-blue-600 leading-none select-none"
+                              >
+                                R
+                              </span>
+                            )}
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                                isIncome
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                  : 'bg-rose-100 text-rose-800 border border-rose-300'
+                              }`}
+                            >
+                              {t.type}
+                            </span>
                           </span>
                         </td>
 

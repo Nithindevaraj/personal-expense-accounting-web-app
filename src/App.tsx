@@ -1486,6 +1486,9 @@ export const App: React.FC = () => {
                 initialFilter={txLedgerFilter}
                 currentUserId={currentUserId}
                 teamMembers={teamMembers}
+                recurringTransactions={recurringTransactions.filter(
+                  (r) => r.accountId === activeAccountId
+                )}
                 activeAccountId={activeAccountId}
                 onOpenNewTransaction={() => {
                   setEditingTransaction(null);
