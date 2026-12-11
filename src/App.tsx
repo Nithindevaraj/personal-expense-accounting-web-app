@@ -7,7 +7,6 @@ import type {
   RecurringTransaction,
   TeamMember,
   Transaction,
-  TransactionType,
 } from './types';
 import {
   DEFAULT_ACCOUNT_ID,
@@ -48,6 +47,7 @@ import { DashboardView } from './components/DashboardView';
 import { TransactionsView } from './components/TransactionsView';
 import { ProjectsView } from './components/ProjectsView';
 import { AnalyticsView } from './components/AnalyticsView';
+import type { LedgerNavigationFilter } from './components/insights/insightsTypes';
 import { SettingsView } from './components/SettingsView';
 import { TransactionModal } from './components/TransactionModal';
 import { AttachmentViewerModal } from './components/AttachmentViewerModal';
@@ -174,11 +174,7 @@ export const App: React.FC = () => {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
-  const [txLedgerFilter, setTxLedgerFilter] = useState<{
-    tag?: string;
-    subTag?: string;
-    type?: TransactionType;
-  }>({});
+  const [txLedgerFilter, setTxLedgerFilter] = useState<LedgerNavigationFilter>({});
 
   const [attachmentModal, setAttachmentModal] = useState<{
     isOpen: boolean;
@@ -865,11 +861,7 @@ export const App: React.FC = () => {
   };
 
   // Cross-view Navigation
-  const handleNavigateToTransactions = (filter?: {
-    tag?: string;
-    subTag?: string;
-    type?: TransactionType;
-  }) => {
+  const handleNavigateToTransactions = (filter?: LedgerNavigationFilter) => {
     if (filter) {
       setTxLedgerFilter(filter);
     } else {
@@ -1541,7 +1533,16 @@ export const App: React.FC = () => {
           <Route
             path="/analytics"
             element={
-              <AnalyticsView transactions={transactions} projects={activeProjects} />
+              <AnalyticsView
+                transactions={transactions}
+                projects={projects}
+                divisions={activeAccount?.divisions || []}
+                teamMembers={teamMembers}
+                recurringTransactions={recurringTransactions}
+                onNavigateToTransactions={handleNavigateToTransactions}
+                onNavigateToProjects={handleNavigateToProjects}
+                onEditTransaction={handleOpenEdit}
+              />
             }
           />
           <Route

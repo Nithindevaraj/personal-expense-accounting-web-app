@@ -1,478 +1,331 @@
 import React, { useMemo, useState } from 'react';
 import {
   BarChart3,
-  TrendingUp,
-  PieChart as PieIcon,
+  CalendarRange,
   Layers,
-  Award,
+  Repeat,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
 } from 'lucide-react';
-import type { Project, Transaction } from '../types';
-import { formatINR, formatDate } from '../utils/formatters';
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  Legend,
-  PieChart,
-  Pie,
-  Cell,
-} from 'recharts';
+import type {
+  Project,
+  RecurringTransaction,
+  TeamMember,
+  Transaction,
+} from '../types';
+import { formatINR } from '../utils/formatters';
+import { CashflowCategoriesTab } from './insights/CashflowCategoriesTab';
+import { InsightsInspectorRail } from './insights/InsightsInspectorRail';
+import { ProjectsDivisionsTeamTab } from './insights/ProjectsDivisionsTeamTab';
+import type {
+  InsightsTab,
+  InsightsTimePreset,
+  InspectorSelection,
+  LedgerNavigationFilter,
+} from './insights/insightsTypes';
 
 interface AnalyticsViewProps {
   transactions: Transaction[];
   projects: Project[];
+  divisions?: string[];
+  teamMembers?: TeamMember[];
+  recurringTransactions?: RecurringTransaction[];
+  onNavigateToTransactions: (filter?: LedgerNavigationFilter) => void;
+  onNavigateToProjects: () => void;
+  onEditTransaction: (t: Transaction) => void;
 }
 
-const PALETTE = [
-  '#3b82f6',
-  '#10b981',
-  '#f59e0b',
-  '#8b5cf6',
-  '#ec4899',
-  '#06b6d4',
-  '#f97316',
-  '#6366f1',
-  '#14b8a6',
-  '#84cc16',
+const TIME_PRESETS: Array<{ id: InsightsTimePreset; label: string }> = [
+  { id: '3m', label: '3M' },
+  { id: '6m', label: '6M' },
+  { id: '12m', label: '12M' },
+  { id: 'ytd', label: 'YTD' },
+  { id: 'all', label: 'All' },
+  { id: 'custom', label: 'Custom' },
 ];
 
-export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ transactions, projects }) => {
-  const [selectedYear, setSelectedYear] = useState<string>('all');
+function computeDateBounds(
+  preset: InsightsTimePreset,
+  customFrom: string,
+  customTo: string,
+  now: Date
+): { from: string; to: string } {
+  const toIso = (d: Date) => d.toISOString().split('T')[0];
 
-  // Available Years
-  const availableYears = useMemo(() => {
-    const years = new Set<string>();
-    for (const t of transactions) {
-      if (t.date) years.add(t.date.substring(0, 4));
-    }
-    return Array.from(years).sort().reverse();
-  }, [transactions]);
+  if (preset === 'all') return { from: '', to: '' };
+  if (preset === 'custom') return { from: customFrom, to: customTo };
 
-  // Filtered by year
-  const yearFiltered = useMemo(() => {
-    if (selectedYear === 'all') return transactions;
-    return transactions.filter((t) => t.date.startsWith(selectedYear));
-  }, [transactions, selectedYear]);
+  const end = toIso(now);
+  if (preset === 'ytd') {
+    return { from: `${now.getFullYear()}-01-01`, to: end };
+  }
 
-  // Monthly Cashflow data
-  const monthlyData = useMemo(() => {
-    const map = new Map<string, { month: string; Income: number; Expense: number; Net: number }>();
-    const sorted = [...yearFiltered].sort((a, b) => a.date.localeCompare(b.date));
+  const monthsBack = preset === '3m' ? 3 : preset === '6m' ? 6 : 12;
+  const start = new Date(now.getFullYear(), now.getMonth() - monthsBack + 1, 1);
+  return { from: toIso(start), to: end };
+}
 
-    for (const t of sorted) {
-      if (!t.date) continue;
-      const key = t.date.substring(0, 7);
-      if (!map.has(key)) {
-        const [y, m] = key.split('-');
-        const d = new Date(parseInt(y, 10), parseInt(m, 10) - 1, 1);
-        map.set(key, {
-          month: d.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' }),
-          Income: 0,
-          Expense: 0,
-          Net: 0,
-        });
-      }
-      const entry = map.get(key)!;
-      if (t.type === 'Income') entry.Income += t.amount;
-      else entry.Expense += t.amount;
-      entry.Net = entry.Income - entry.Expense;
-    }
+/**
+ * Interactive Insights screen ("Visual Drill-down Explorer") with minimalist
+ * time-range chips, executive KPIs, a 2-tab split, and a persistent Inspector rail.
+ */
+export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
+  transactions,
+  projects,
+  divisions = [],
+  teamMembers = [],
+  recurringTransactions = [],
+  onNavigateToTransactions,
+  onNavigateToProjects,
+  onEditTransaction,
+}) => {
+  const [timePreset, setTimePreset] = useState<InsightsTimePreset>('6m');
+  const [customFrom, setCustomFrom] = useState<string>('');
+  const [customTo, setCustomTo] = useState<string>('');
+  const [activeTab, setActiveTab] = useState<InsightsTab>('cashflow');
+  const [selection, setSelection] = useState<InspectorSelection>(null);
+  const [now] = useState(() => new Date());
 
-    return Array.from(map.values());
-  }, [yearFiltered]);
+  const { from: dateFrom, to: dateTo } = useMemo(
+    () => computeDateBounds(timePreset, customFrom, customTo, now),
+    [timePreset, customFrom, customTo, now]
+  );
 
-  // Expense Categories Breakdown
-  const expenseCatData = useMemo(() => {
-    const map = new Map<string, number>();
-    let total = 0;
-    for (const t of yearFiltered) {
-      if (t.type === 'Expense') {
-        map.set(t.category, (map.get(t.category) || 0) + t.amount);
-        total += t.amount;
-      }
-    }
-    return Array.from(map.entries())
-      .map(([name, value]) => ({
-        name,
-        value,
-        pct: total > 0 ? Math.round((value / total) * 100) : 0,
-      }))
-      .sort((a, b) => b.value - a.value);
-  }, [yearFiltered]);
-
-  // Income Sources Breakdown
-  const incomeCatData = useMemo(() => {
-    const map = new Map<string, number>();
-    let total = 0;
-    for (const t of yearFiltered) {
-      if (t.type === 'Income') {
-        map.set(t.category, (map.get(t.category) || 0) + t.amount);
-        total += t.amount;
-      }
-    }
-    return Array.from(map.entries())
-      .map(([name, value]) => ({
-        name,
-        value,
-        pct: total > 0 ? Math.round((value / total) * 100) : 0,
-      }))
-      .sort((a, b) => b.value - a.value);
-  }, [yearFiltered]);
-
-  // Project P&L Comparison Data for BarChart
-  const projectComparisonData = useMemo(() => {
-    return projects.map((p) => {
-      let inc = 0;
-      let exp = 0;
-      for (const t of yearFiltered) {
-        if (t.tag === p.name) {
-          if (t.type === 'Income') inc += t.amount;
-          else exp += t.amount;
-        }
-      }
-      return {
-        name: p.name,
-        Income: inc,
-        Expense: exp,
-        Net: inc - exp,
-      };
+  const periodTransactions = useMemo(() => {
+    return transactions.filter((t) => {
+      if (!t.date) return false;
+      if (dateFrom && t.date < dateFrom) return false;
+      if (dateTo && t.date > dateTo) return false;
+      return true;
     });
-  }, [projects, yearFiltered]);
+  }, [transactions, dateFrom, dateTo]);
 
-  // Top 5 Largest Transactions
-  const topTransactions = useMemo(() => {
-    return [...yearFiltered]
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, 5);
-  }, [yearFiltered]);
+  const knownProjectNames = useMemo(() => {
+    return new Set(projects.filter((p) => !p.parentId).map((p) => p.name));
+  }, [projects]);
+
+  const kpis = useMemo(() => {
+    let income = 0;
+    let expense = 0;
+    for (const t of periodTransactions) {
+      if (t.type === 'Income') income += t.amount;
+      else expense += t.amount;
+    }
+    const net = income - expense;
+    const marginPct = income > 0 ? Math.round((net / income) * 100) : 0;
+    const monthlyRecurring = recurringTransactions
+      .filter((r) => r.type === 'Expense')
+      .reduce((sum, r) => sum + r.amount, 0);
+
+    return {
+      income,
+      expense,
+      net,
+      marginPct,
+      monthlyRecurring,
+      count: periodTransactions.length,
+    };
+  }, [periodTransactions, recurringTransactions]);
+
+  const handlePresetChange = (preset: InsightsTimePreset) => {
+    setTimePreset(preset);
+    setSelection(null);
+  };
 
   return (
-    <div className="space-y-4 sm:space-y-6 pb-12 animate-fade-in">
-      {/* Analytics Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs">
+    <div className="space-y-4 sm:space-y-5 pb-12 animate-fade-in">
+      {/* Header + Minimalist Time-Range Bar */}
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
         <div>
           <div className="flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-amber-600 shrink-0" />
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-              Cashflow Intelligence & Metrics
+              Financial Insights Explorer
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Multi-period financial velocity, category distributions, and project efficiency
+            Full-history drill-down across cashflow, categories, divisions, budgets, and team spend
           </p>
         </div>
 
-        {/* Year Filter */}
-        <div className="flex items-center gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-200 w-full sm:w-auto justify-between sm:justify-start">
-          <span className="text-xs font-semibold text-slate-500">Year:</span>
-          <select
-            value={selectedYear}
-            onChange={(e) => setSelectedYear(e.target.value)}
-            className="text-base sm:text-xs font-bold text-slate-800 bg-white border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-hidden"
-          >
-            <option value="all">All Available History</option>
-            {availableYears.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
+        {/* Minimalist Chips + Custom Range */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+            {TIME_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => handlePresetChange(p.id)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  timePreset === p.id
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {p.label}
+              </button>
             ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Main Monthly Cashflow & Net Margin Progression */}
-      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs">
-        <div className="flex items-center justify-between mb-3 sm:mb-4">
-          <div>
-            <h2 className="text-sm sm:text-base font-bold text-slate-900">
-              Net Surplus & Monthly Trajectory
-            </h2>
-            <p className="text-[11px] sm:text-xs text-slate-500">
-              Comparative visualization of Inflow vs Outflow with Net Cashflow delta
-            </p>
           </div>
-        </div>
 
-        <div className="h-60 sm:h-80 w-full">
-          {monthlyData.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-sm text-slate-400">
-              No historical data for this period
+          {timePreset === 'custom' && (
+            <div className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-200">
+              <CalendarRange className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <input
+                type="date"
+                value={customFrom}
+                onChange={(e) => {
+                  setCustomFrom(e.target.value);
+                  setSelection(null);
+                }}
+                aria-label="From date"
+                className="text-xs font-semibold text-slate-800 bg-transparent focus:outline-hidden"
+              />
+              <span className="text-xs text-slate-400">–</span>
+              <input
+                type="date"
+                value={customTo}
+                onChange={(e) => {
+                  setCustomTo(e.target.value);
+                  setSelection(null);
+                }}
+                aria-label="To date"
+                className="text-xs font-semibold text-slate-800 bg-transparent focus:outline-hidden"
+              />
             </div>
-          ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={monthlyData} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
-                <XAxis dataKey="month" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                <YAxis
-                  stroke="#94a3b8"
-                  fontSize={10}
-                  tickLine={false}
-                  width={38}
-                  tickFormatter={(val) => `₹${val / 1000}k`}
-                />
-                <Tooltip
-                  formatter={(val: any) => [formatINR(Number(val) || 0), '']}
-                  contentStyle={{
-                    backgroundColor: '#1e293b',
-                    borderRadius: '0.75rem',
-                    border: 'none',
-                    color: '#fff',
-                    fontSize: '12px',
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} />
-                <Bar dataKey="Income" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={36} />
-                <Bar dataKey="Expense" fill="#f43f5e" radius={[4, 4, 0, 0]} maxBarSize={36} />
-              </BarChart>
-            </ResponsiveContainer>
           )}
         </div>
       </div>
 
-      {/* Two Column: Expense Distribution & Income Sources */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        {/* Expense Category Breakdown */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-2 mb-3 sm:mb-4">
-              <PieIcon className="w-4 h-4 sm:w-5 sm:h-5 text-rose-600" />
-              <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                Expense Category Distribution
-              </h2>
-            </div>
-
-            <div className="h-52 sm:h-60 w-full">
-              {expenseCatData.length === 0 ? (
-                <div className="h-full flex items-center justify-center text-sm text-slate-400">
-                  No expenses recorded
-                </div>
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={expenseCatData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={45}
-                      outerRadius={72}
-                      paddingAngle={3}
-                      dataKey="value"
-                    >
-                      {expenseCatData.map((_, i) => (
-                        <Cell key={`exp-${i}`} fill={PALETTE[i % PALETTE.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      formatter={(val: any) => [formatINR(Number(val) || 0), 'Spent']}
-                      contentStyle={{
-                        backgroundColor: '#1e293b',
-                        borderRadius: '0.75rem',
-                        border: 'none',
-                        color: '#fff',
-                        fontSize: '12px',
-                      }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              )}
-            </div>
-
-            {/* Category Percentages Progress List */}
-            <div className="space-y-2 mt-2 pt-2 border-t border-slate-100 max-h-48 overflow-y-auto no-scrollbar">
-              {expenseCatData.map((item, idx) => (
-                <div key={item.name} className="text-xs">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="font-semibold text-slate-700 truncate max-w-[140px] sm:max-w-[200px]">
-                      {item.name}
-                    </span>
-                    <span className="font-bold text-slate-900">
-                      {formatINR(item.value)} ({item.pct}%)
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${item.pct}%`,
-                        backgroundColor: PALETTE[idx % PALETTE.length],
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
+      {/* Executive KPI Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+            <span>Net Cashflow</span>
+            <Wallet className="w-3.5 h-3.5 text-indigo-500" />
           </div>
+          <p
+            className={`text-base sm:text-lg font-bold tabular-nums mt-1 ${
+              kpis.net >= 0 ? 'text-slate-900' : 'text-rose-700'
+            }`}
+          >
+            {formatINR(kpis.net)}
+          </p>
+          <span className="text-[10px] text-slate-400">{kpis.count} entries</span>
         </div>
 
-        {/* Income Sources Breakdown */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-2 mb-3 sm:mb-4">
-              <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" />
-              <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                Revenue & Inflow Streams
-              </h2>
-            </div>
-
-            <div className="h-52 sm:h-60 w-full">
-              {incomeCatData.length === 0 ? (
-                <div className="h-full flex items-center justify-center text-sm text-slate-400">
-                  No income entries recorded
-                </div>
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={incomeCatData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={45}
-                      outerRadius={72}
-                      paddingAngle={3}
-                      dataKey="value"
-                    >
-                      {incomeCatData.map((_, i) => (
-                        <Cell key={`inc-${i}`} fill={PALETTE[i % PALETTE.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      formatter={(val: any) => [formatINR(Number(val) || 0), 'Earned']}
-                      contentStyle={{
-                        backgroundColor: '#1e293b',
-                        borderRadius: '0.75rem',
-                        border: 'none',
-                        color: '#fff',
-                        fontSize: '12px',
-                      }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              )}
-            </div>
-
-            {/* Income Streams List */}
-            <div className="space-y-2 mt-2 pt-2 border-t border-slate-100 max-h-48 overflow-y-auto no-scrollbar">
-              {incomeCatData.map((item, idx) => (
-                <div key={item.name} className="text-xs">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="font-semibold text-slate-700 truncate max-w-[140px] sm:max-w-[200px]">
-                      {item.name}
-                    </span>
-                    <span className="font-bold text-emerald-700">
-                      {formatINR(item.value)} ({item.pct}%)
-                    </span>
-                  </div>
-                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${item.pct}%`,
-                        backgroundColor: PALETTE[idx % PALETTE.length],
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+            <span>Total Inflow</span>
+            <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
           </div>
+          <p className="text-base sm:text-lg font-bold text-emerald-700 tabular-nums mt-1">
+            {formatINR(kpis.income)}
+          </p>
+          <span className="text-[10px] text-slate-400">Period revenue</span>
+        </div>
+
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+            <span>Total Outflow</span>
+            <TrendingDown className="w-3.5 h-3.5 text-rose-500" />
+          </div>
+          <p className="text-base sm:text-lg font-bold text-rose-700 tabular-nums mt-1">
+            {formatINR(kpis.expense)}
+          </p>
+          <span className="text-[10px] text-slate-400">Period spend</span>
+        </div>
+
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+            <span>Net Margin</span>
+            <BarChart3 className="w-3.5 h-3.5 text-amber-500" />
+          </div>
+          <p
+            className={`text-base sm:text-lg font-bold tabular-nums mt-1 ${
+              kpis.marginPct >= 0 ? 'text-emerald-700' : 'text-rose-700'
+            }`}
+          >
+            {kpis.marginPct}%
+          </p>
+          <span className="text-[10px] text-slate-400">Savings rate</span>
+        </div>
+
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs col-span-2 sm:col-span-1">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+            <span>Recurring Burn</span>
+            <Repeat className="w-3.5 h-3.5 text-indigo-500" />
+          </div>
+          <p className="text-base sm:text-lg font-bold text-indigo-700 tabular-nums mt-1">
+            {formatINR(kpis.monthlyRecurring)}
+          </p>
+          <span className="text-[10px] text-slate-400">Fixed monthly</span>
         </div>
       </div>
 
-      {/* Project Profitability Comparison & High Value Transactions */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        {/* Project Comparison Bar Chart */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center gap-2 mb-3 sm:mb-4">
-            <Layers className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
-            <h2 className="text-sm sm:text-base font-bold text-slate-900">
-              Project Net P&L Breakdown
-            </h2>
-          </div>
+      {/* Focused 2-Tab Switcher */}
+      <div className="inline-flex items-center bg-white p-1 rounded-xl border border-slate-200 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setActiveTab('cashflow')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+            activeTab === 'cashflow'
+              ? 'bg-slate-900 text-white'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <TrendingUp className="w-3.5 h-3.5" />
+          <span>Cashflow & Categories</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('projects')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+            activeTab === 'projects'
+              ? 'bg-slate-900 text-white'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5" />
+          <span>Projects, Divisions & Team</span>
+        </button>
+      </div>
 
-          <div className="h-60 sm:h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={projectComparisonData}
-                layout="vertical"
-                margin={{ top: 10, right: 15, left: 10, bottom: 0 }}
-              >
-                <XAxis
-                  type="number"
-                  stroke="#94a3b8"
-                  fontSize={10}
-                  tickFormatter={(val) => `₹${val / 1000}k`}
-                />
-                <YAxis dataKey="name" type="category" stroke="#94a3b8" fontSize={10} width={80} />
-                <Tooltip
-                  formatter={(val: any) => [formatINR(Number(val) || 0), '']}
-                  contentStyle={{
-                    backgroundColor: '#1e293b',
-                    borderRadius: '0.75rem',
-                    border: 'none',
-                    color: '#fff',
-                    fontSize: '12px',
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: '11px' }} />
-                <Bar dataKey="Income" fill="#10b981" radius={[0, 4, 4, 0]} />
-                <Bar dataKey="Expense" fill="#f43f5e" radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+      {/* Main Content + Persistent Desktop Inspector Rail */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+        <div className="lg:col-span-8">
+          {activeTab === 'cashflow' ? (
+            <CashflowCategoriesTab
+              transactions={periodTransactions}
+              recurringTransactions={recurringTransactions}
+              selection={selection}
+              onSelect={setSelection}
+            />
+          ) : (
+            <ProjectsDivisionsTeamTab
+              transactions={periodTransactions}
+              projects={projects}
+              divisions={divisions}
+              teamMembers={teamMembers}
+              knownProjectNames={knownProjectNames}
+              selection={selection}
+              onSelect={setSelection}
+              onNavigateToProjects={onNavigateToProjects}
+            />
+          )}
         </div>
 
-        {/* Largest Transactions Leaderboard */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="flex items-center gap-2 mb-3 sm:mb-4">
-            <Award className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500" />
-            <h2 className="text-sm sm:text-base font-bold text-slate-900">
-              Highest-Value Transactions
-            </h2>
-          </div>
-
-          <div className="space-y-2.5 sm:space-y-3">
-            {topTransactions.map((t, idx) => (
-              <div
-                key={t.id}
-                className="flex items-center justify-between p-2.5 sm:p-3 rounded-xl bg-slate-50 border border-slate-100"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-bold shrink-0">
-                    #{idx + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <span className="text-xs font-bold text-slate-900 block truncate max-w-[140px] xs:max-w-[200px] sm:max-w-[220px]">
-                      {t.tag}
-                    </span>
-                    {t.subTag && (
-                      <span className="text-[11px] font-semibold text-indigo-700 block truncate max-w-[140px] xs:max-w-[200px] sm:max-w-[220px]">
-                        {t.subTag}
-                      </span>
-                    )}
-                    <span className="text-[10px] sm:text-[11px] text-slate-500 block truncate">
-                      {formatDate(t.date)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="text-right shrink-0">
-                  <span
-                    className={`text-xs sm:text-sm font-bold block ${
-                      t.type === 'Income' ? 'text-emerald-700' : 'text-rose-700'
-                    }`}
-                  >
-                    {t.type === 'Income' ? '+' : '-'}
-                    {formatINR(t.amount)}
-                  </span>
-                  <span className="text-[10px] text-slate-400 font-medium block">
-                    {t.category}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
+        <div className="lg:col-span-4">
+          <InsightsInspectorRail
+            selection={selection}
+            onClearSelection={() => setSelection(null)}
+            periodTransactions={periodTransactions}
+            knownProjectNames={knownProjectNames}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onEditTransaction={onEditTransaction}
+            onNavigateToTransactions={onNavigateToTransactions}
+          />
         </div>
       </div>
     </div>

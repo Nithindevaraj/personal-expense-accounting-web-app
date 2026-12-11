@@ -18,7 +18,8 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
-import type { Project, TeamMember, Transaction, TransactionType } from '../types';
+import type { Project, TeamMember, Transaction } from '../types';
+import type { LedgerNavigationFilter } from './insights/insightsTypes';
 import { formatINR, formatDate, getTodayString, transactionsToCSV } from '../utils/formatters';
 import { canModifyTransaction } from '../utils/projectPermissions';
 
@@ -27,7 +28,7 @@ interface TransactionsViewProps {
   projects: Project[];
   incomeCategories: string[];
   expenseCategories: string[];
-  initialFilter?: { tag?: string; subTag?: string; type?: TransactionType };
+  initialFilter?: LedgerNavigationFilter;
   currentUserId?: string;
   teamMembers?: TeamMember[];
   activeAccountId?: string;
@@ -58,17 +59,26 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>(initialFilter?.type || 'all');
   const [tagFilter, setTagFilter] = useState<string>(
-    initialFilter?.tag
+    initialFilter?.noProject
+      ? '__no_project__'
+      : initialFilter?.tag
       ? initialFilter.subTag
         ? `${initialFilter.tag}:::${initialFilter.subTag}`
         : initialFilter.tag
       : 'all'
   );
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [fromDate, setFromDate] = useState<string>('');
-  const [toDate, setToDate] = useState<string>('');
-  const [dateFilterMode, setDateFilterMode] = useState<'range' | 'month'>('month');
-  const [selectedMonth, setSelectedMonth] = useState<string>(() => getTodayString().slice(0, 7));
+  const [categoryFilter, setCategoryFilter] = useState<string>(initialFilter?.category || 'all');
+  const [spenderFilter] = useState<string>(initialFilter?.createdByUserId || 'all');
+  const [fromDate, setFromDate] = useState<string>(initialFilter?.dateFrom || '');
+  const [toDate, setToDate] = useState<string>(initialFilter?.dateTo || '');
+  const [dateFilterMode, setDateFilterMode] = useState<'range' | 'month'>(() =>
+    initialFilter?.allDates || initialFilter?.dateFrom || initialFilter?.dateTo
+      ? 'range'
+      : 'month'
+  );
+  const [selectedMonth, setSelectedMonth] = useState<string>(
+    () => initialFilter?.monthKey || getTodayString().slice(0, 7)
+  );
   const [sortField, setSortField] = useState<'slNo' | 'date' | 'amount'>('slNo');
   const [sortAsc, setSortAsc] = useState<boolean>(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -99,12 +109,22 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     return transactions.filter((t) => {
       // Type
       if (typeFilter !== 'all' && t.type !== typeFilter) return false;
-      // Tag (supports "Parent" or "Parent:::SubProject")
+      // Tag (supports "__no_project__", "Parent", or "Parent:::SubProject")
       if (tagFilter !== 'all') {
-        if (tagFilter.includes(':::')) {
+        if (tagFilter === '__no_project__') {
+          if (t.tag) return false;
+        } else if (tagFilter.includes(':::')) {
           const [parentName, subName] = tagFilter.split(':::');
           if (t.tag !== parentName || t.subTag !== subName) return false;
         } else if (t.tag !== tagFilter) {
+          return false;
+        }
+      }
+      // Spender
+      if (spenderFilter !== 'all') {
+        if (spenderFilter === '__unassigned__') {
+          if (t.createdByUserId) return false;
+        } else if (t.createdByUserId !== spenderFilter) {
           return false;
         }
       }
@@ -130,7 +150,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       }
       return true;
     });
-  }, [transactions, typeFilter, tagFilter, categoryFilter, dateFilterMode, selectedMonth, fromDate, toDate, searchTerm]);
+  }, [transactions, typeFilter, tagFilter, spenderFilter, categoryFilter, dateFilterMode, selectedMonth, fromDate, toDate, searchTerm]);
 
   // Sorting Logic
   const sorted = useMemo(() => {
