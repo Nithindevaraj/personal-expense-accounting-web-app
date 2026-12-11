@@ -205,17 +205,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     document.body.removeChild(link);
   };
 
-  // Reset Filters
-  const handleClearFilters = () => {
-    setSearchTerm('');
-    setTypeFilter('all');
-    setTagFilter('all');
-    setCategoryFilter('all');
-    setFromDate('');
-    setToDate('');
-    setSelectedMonth('');
-  };
-
   return (
     <div className="space-y-4 pb-12 animate-fade-in">
       {/* Top Header & Quick Actions */}
@@ -500,7 +489,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              All Types
+              All
             </button>
             <button
               type="button"
@@ -524,22 +513,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             >
               Expense Only
             </button>
-
-            {(searchTerm ||
-              typeFilter !== 'all' ||
-              tagFilter !== 'all' ||
-              categoryFilter !== 'all' ||
-              fromDate ||
-              toDate ||
-              selectedMonth) && (
-              <button
-                type="button"
-                onClick={handleClearFilters}
-                className="text-xs font-semibold text-rose-600 hover:text-rose-800 cursor-pointer whitespace-nowrap ml-1"
-              >
-                Reset
-              </button>
-            )}
           </div>
         </div>
       </div>
