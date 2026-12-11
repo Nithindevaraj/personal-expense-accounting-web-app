@@ -1457,8 +1457,10 @@ export const App: React.FC = () => {
                 transactions={transactions}
                 projects={projects}
                 divisions={activeAccount?.divisions || []}
-                teamMembers={teamMembers}
-                recurringTransactions={recurringTransactions}
+                teamMembers={teamMembers.filter((m) => m.accountId === activeAccountId)}
+                recurringTransactions={recurringTransactions.filter(
+                  (r) => r.accountId === activeAccountId
+                )}
                 incomeCategories={incomeCategories}
                 expenseCategories={expenseCategories}
                 currentUserId={currentUserId}
