@@ -1472,7 +1472,7 @@ export const App: React.FC = () => {
       )}
 
       {/* Main Content Area */}
-      <main className="grow max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 sm:pb-12">
+      <main className="grow w-full mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 sm:pb-12">
         <Routes>
           <Route
             path="/"
