@@ -400,12 +400,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* Executive KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
+        <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="min-w-0">
-            <span className="text-[11px] font-semibold text-slate-500 block">Net Cashflow</span>
+            <span className="text-[11px] font-semibold text-slate-500 block truncate">Net Cashflow</span>
             <p
-              className={`text-base sm:text-lg font-bold tabular-nums mt-1 ${
+              className={`text-sm sm:text-base lg:text-lg font-bold tabular-nums mt-0.5 truncate ${
                 kpis.net >= 0 ? 'text-slate-900' : 'text-rose-700'
               }`}
             >
@@ -413,36 +413,36 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </p>
             <span className="text-[10px] text-slate-400">{kpis.count} entries</span>
           </div>
-          <Wallet className="w-10 h-10 text-indigo-500 shrink-0 animate-kpi-float" />
+          <Wallet className="w-7 h-7 sm:w-8 sm:h-8 text-indigo-500 shrink-0 animate-kpi-float" />
         </div>
 
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-2">
+        <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="min-w-0">
-            <span className="text-[11px] font-semibold text-slate-500 block">Total Inflow</span>
-            <p className="text-base sm:text-lg font-bold text-emerald-700 tabular-nums mt-1">
+            <span className="text-[11px] font-semibold text-slate-500 block truncate">Total Inflow</span>
+            <p className="text-sm sm:text-base lg:text-lg font-bold text-emerald-700 tabular-nums mt-0.5 truncate">
               {formatINR(kpis.income)}
             </p>
             <span className="text-[10px] text-slate-400">Period revenue</span>
           </div>
-          <TrendingUp className="w-10 h-10 text-emerald-500 shrink-0 animate-kpi-rise" />
+          <TrendingUp className="w-7 h-7 sm:w-8 sm:h-8 text-emerald-500 shrink-0 animate-kpi-rise" />
         </div>
 
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-2">
+        <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="min-w-0">
-            <span className="text-[11px] font-semibold text-slate-500 block">Total Outflow</span>
-            <p className="text-base sm:text-lg font-bold text-rose-700 tabular-nums mt-1">
+            <span className="text-[11px] font-semibold text-slate-500 block truncate">Total Outflow</span>
+            <p className="text-sm sm:text-base lg:text-lg font-bold text-rose-700 tabular-nums mt-0.5 truncate">
               {formatINR(kpis.expense)}
             </p>
             <span className="text-[10px] text-slate-400">Period spend</span>
           </div>
-          <TrendingDown className="w-10 h-10 text-rose-500 shrink-0 animate-kpi-dip" />
+          <TrendingDown className="w-7 h-7 sm:w-8 sm:h-8 text-rose-500 shrink-0 animate-kpi-dip" />
         </div>
 
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-2">
+        <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="min-w-0">
-            <span className="text-[11px] font-semibold text-slate-500 block">Net Margin</span>
+            <span className="text-[11px] font-semibold text-slate-500 block truncate">Net Margin</span>
             <p
-              className={`text-base sm:text-lg font-bold tabular-nums mt-1 ${
+              className={`text-sm sm:text-base lg:text-lg font-bold tabular-nums mt-0.5 truncate ${
                 kpis.marginPct >= 0 ? 'text-emerald-700' : 'text-rose-700'
               }`}
             >
@@ -450,18 +450,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </p>
             <span className="text-[10px] text-slate-400">Savings rate</span>
           </div>
-          <BarChart3 className="w-10 h-10 text-amber-500 shrink-0 animate-kpi-pulse" />
+          <BarChart3 className="w-7 h-7 sm:w-8 sm:h-8 text-amber-500 shrink-0 animate-kpi-pulse" />
         </div>
 
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs col-span-2 sm:col-span-1 flex items-center justify-between gap-2">
+        <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200 shadow-xs col-span-2 sm:col-span-1 flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="min-w-0">
-            <span className="text-[11px] font-semibold text-slate-500 block">Recurring Burn</span>
-            <p className="text-base sm:text-lg font-bold text-indigo-700 tabular-nums mt-1">
+            <span className="text-[11px] font-semibold text-slate-500 block truncate">Recurring Burn</span>
+            <p className="text-sm sm:text-base lg:text-lg font-bold text-indigo-700 tabular-nums mt-0.5 truncate">
               {formatINR(kpis.monthlyRecurring)}
             </p>
             <span className="text-[10px] text-slate-400">Fixed monthly</span>
           </div>
-          <Repeat className="w-10 h-10 text-indigo-500 shrink-0 animate-kpi-spin" />
+          <Repeat className="w-7 h-7 sm:w-8 sm:h-8 text-indigo-500 shrink-0 animate-kpi-spin" />
         </div>
       </div>
 
