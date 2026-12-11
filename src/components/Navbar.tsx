@@ -4,7 +4,6 @@ import {
   LayoutDashboard,
   ReceiptText,
   FolderKanban,
-  BarChart3,
   Settings,
   Plus,
   Wallet,
@@ -31,7 +30,7 @@ import {
   type ThemePreference,
 } from '../utils/theme';
 
-export type ActiveTab = 'dashboard' | 'transactions' | 'projects' | 'analytics' | 'settings';
+export type ActiveTab = 'dashboard' | 'transactions' | 'projects' | 'settings';
 
 interface NavbarProps {
   activeTab: ActiveTab;
@@ -434,21 +433,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
               <button
                 onClick={() => {
-                  setActiveTab('analytics');
-                  navigate('/analytics');
-                }}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
-                  activeTab === 'analytics'
-                    ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-                }`}
-              >
-                <BarChart3 className="w-4 h-4 text-amber-600" />
-                <span>Insights</span>
-              </button>
-
-              <button
-                onClick={() => {
                   setActiveTab('settings');
                   navigate('/settings');
                 }}
@@ -468,7 +452,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Mobile Fixed Bottom Navigation Bar */}
       <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-lg border-t border-slate-200 shadow-[0_-4px_25px_rgba(0,0,0,0.07)] pb-safe">
-        <div className="grid grid-cols-5 h-14 items-center px-1">
+        <div className="grid grid-cols-4 h-14 items-center px-1">
           {/* Dashboard */}
           <button
             onClick={() => {
@@ -521,24 +505,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               <FolderKanban className="w-5 h-5" />
             </div>
             <span className="text-[10px] tracking-tight">Project</span>
-          </button>
-
-          {/* Analytics */}
-          <button
-            onClick={() => {
-              setActiveTab('analytics');
-              navigate('/analytics');
-            }}
-            className={`flex flex-col items-center justify-center py-1 transition-all ${
-              activeTab === 'analytics'
-                ? 'text-amber-600 font-bold'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <div className={`p-1 rounded-xl transition-all ${activeTab === 'analytics' ? 'bg-amber-50' : ''}`}>
-              <BarChart3 className="w-5 h-5" />
-            </div>
-            <span className="text-[10px] tracking-tight">Insights</span>
           </button>
 
           {/* Settings */}

@@ -46,7 +46,6 @@ import { Navbar, type ActiveTab } from './components/Navbar';
 import { DashboardView } from './components/DashboardView';
 import { TransactionsView } from './components/TransactionsView';
 import { ProjectsView } from './components/ProjectsView';
-import { AnalyticsView } from './components/AnalyticsView';
 import type { LedgerNavigationFilter } from './components/insights/insightsTypes';
 import { SettingsView } from './components/SettingsView';
 import { TransactionModal } from './components/TransactionModal';
@@ -97,7 +96,6 @@ export const App: React.FC = () => {
   const getTabFromPath = (pathname: string): ActiveTab => {
     if (pathname.includes('/transactions')) return 'transactions';
     if (pathname.includes('/projects')) return 'projects';
-    if (pathname.includes('/analytics')) return 'analytics';
     if (pathname.includes('/settings')) return 'settings';
     return 'dashboard';
   };
@@ -130,29 +128,6 @@ export const App: React.FC = () => {
     );
   }, [projects]);
 
-  const activeTransactions = useMemo(() => {
-    const archivedParentNames = new Set(
-      projects.filter((p) => !p.parentId && p.completed).map((p) => p.name)
-    );
-    const parentById = new Map(projects.map((p) => [p.id, p]));
-    const archivedJobKeys = new Set(
-      projects
-        .filter((p) => p.parentId && p.completed)
-        .map((sub) => {
-          const parent = sub.parentId ? parentById.get(sub.parentId) : undefined;
-          return parent ? `${parent.name}:::${sub.name}` : '';
-        })
-        .filter(Boolean)
-    );
-    if (archivedParentNames.size === 0 && archivedJobKeys.size === 0) {
-      return transactions;
-    }
-    return transactions.filter((t) => {
-      if (archivedParentNames.has(t.tag)) return false;
-      if (t.subTag && archivedJobKeys.has(`${t.tag}:::${t.subTag}`)) return false;
-      return true;
-    });
-  }, [transactions, projects]);
   const [incomeCategories, setIncomeCategories] = useState<string[]>(getStoredIncomeCategories);
   const [expenseCategories, setExpenseCategories] = useState<string[]>(getStoredExpenseCategories);
   const [userProfile, setUserProfile] = useState<UserProfile>(getUserProfile);
@@ -1479,8 +1454,15 @@ export const App: React.FC = () => {
             path="/dashboard"
             element={
               <DashboardView
-                transactions={activeTransactions}
-                projects={activeProjects}
+                transactions={transactions}
+                projects={projects}
+                divisions={activeAccount?.divisions || []}
+                teamMembers={teamMembers}
+                recurringTransactions={recurringTransactions}
+                incomeCategories={incomeCategories}
+                expenseCategories={expenseCategories}
+                currentUserId={currentUserId}
+                onQuickSaveTransaction={handleSaveTransaction}
                 onOpenNewTransaction={() => {
                   setEditingTransaction(null);
                   setIsTxModalOpen(true);
@@ -1537,18 +1519,7 @@ export const App: React.FC = () => {
           />
           <Route
             path="/analytics"
-            element={
-              <AnalyticsView
-                transactions={transactions}
-                projects={projects}
-                divisions={activeAccount?.divisions || []}
-                teamMembers={teamMembers}
-                recurringTransactions={recurringTransactions}
-                onNavigateToTransactions={handleNavigateToTransactions}
-                onNavigateToProjects={handleNavigateToProjects}
-                onEditTransaction={handleOpenEdit}
-              />
-            }
+            element={<Navigate to="/dashboard" replace />}
           />
           <Route
             path="/settings"
