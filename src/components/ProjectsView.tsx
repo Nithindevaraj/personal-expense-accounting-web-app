@@ -62,6 +62,8 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
   // Replicating Google Sheet Cells B2 and C2: "Date Range - From - To"
   const [fromDate, setFromDate] = useState<string>('');
   const [toDate, setToDate] = useState<string>('');
+  const [dateFilterMode, setDateFilterMode] = useState<'range' | 'month'>('range');
+  const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [viewMode, setViewMode] = useState<'active' | 'archive'>('active');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
@@ -115,8 +117,12 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
 
       for (const t of transactions) {
         if (!matcher(t)) continue;
-        if (fromDate && t.date < fromDate) continue;
-        if (toDate && t.date > toDate) continue;
+        if (dateFilterMode === 'month') {
+          if (selectedMonth && !t.date.startsWith(selectedMonth)) continue;
+        } else {
+          if (fromDate && t.date < fromDate) continue;
+          if (toDate && t.date > toDate) continue;
+        }
 
         txCount++;
         if (t.type === 'Income') {
@@ -200,7 +206,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
         (a, b) => (b.completedAt || 0) - (a.completedAt || 0)
       ),
     };
-  }, [projects, topLevelProjects, activeTopLevelProjects, transactions, fromDate, toDate]);
+  }, [projects, topLevelProjects, activeTopLevelProjects, transactions, dateFilterMode, selectedMonth, fromDate, toDate]);
 
   // Totals across all projects
   const aggregate = useMemo(() => {
@@ -428,33 +434,66 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full lg:w-auto sm:justify-between lg:justify-end">
-            {/* Date Range B2 & C2 Filter */}
+            {/* Date Range or Month Filter */}
             <div className="flex items-center gap-1.5 sm:gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-200 text-xs w-full sm:w-auto min-w-0">
-              <span className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider px-1 shrink-0">
-                Dates
-              </span>
-              <div className="flex items-center gap-1 flex-1 min-w-0">
-                <input
-                  type="date"
-                  value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
-                  placeholder="From"
-                  className="flex-1 min-w-0 w-full sm:w-auto px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 font-medium"
-                />
-                <span className="text-xs text-slate-400 shrink-0">to</span>
-                <input
-                  type="date"
-                  value={toDate}
-                  onChange={(e) => setToDate(e.target.value)}
-                  placeholder="To"
-                  className="flex-1 min-w-0 w-full sm:w-auto px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 font-medium"
-                />
-              </div>
-              {(fromDate || toDate) && (
+              <div className="inline-flex items-center bg-slate-200/70 rounded-lg p-0.5 border border-slate-200 shrink-0">
                 <button
+                  type="button"
+                  onClick={() => setDateFilterMode('range')}
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                    dateFilterMode === 'range'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Range
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDateFilterMode('month')}
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                    dateFilterMode === 'month'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Month
+                </button>
+              </div>
+              {dateFilterMode === 'month' ? (
+                <input
+                  type="month"
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  title="Filter by month"
+                  className="flex-1 min-w-0 w-full sm:w-auto px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 font-medium"
+                />
+              ) : (
+                <div className="flex items-center gap-1 flex-1 min-w-0">
+                  <input
+                    type="date"
+                    value={fromDate}
+                    onChange={(e) => setFromDate(e.target.value)}
+                    placeholder="From"
+                    className="flex-1 min-w-0 w-full sm:w-auto px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 font-medium"
+                  />
+                  <span className="text-xs text-slate-400 shrink-0">to</span>
+                  <input
+                    type="date"
+                    value={toDate}
+                    onChange={(e) => setToDate(e.target.value)}
+                    placeholder="To"
+                    className="flex-1 min-w-0 w-full sm:w-auto px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 font-medium"
+                  />
+                </div>
+              )}
+              {(dateFilterMode === 'month' ? Boolean(selectedMonth) : Boolean(fromDate || toDate)) && (
+                <button
+                  type="button"
                   onClick={() => {
                     setFromDate('');
                     setToDate('');
+                    setSelectedMonth('');
                   }}
                   className="text-[11px] font-bold text-rose-600 hover:text-rose-800 px-1 cursor-pointer shrink-0"
                 >
