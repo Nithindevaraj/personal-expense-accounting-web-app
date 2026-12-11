@@ -1,4 +1,4 @@
-import React, { useState, useId } from 'react';
+import React, { useState, useId, useRef } from 'react';
 import {
   X,
   Paperclip,
@@ -47,6 +47,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [attachments, setAttachments] = useState<string[]>([]);
   const [isUploadingAttachment, setIsUploadingAttachment] = useState<boolean>(false);
   const [slNo, setSlNo] = useState<number>(nextSlNo);
+  const isSubmittingRef = useRef<boolean>(false);
 
   // Sync state ONLY when opening modal or switching edited transaction (never wipe form on background sync)
   const [prevOpen, setPrevOpen] = useState(isOpen);
@@ -56,6 +57,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     setPrevOpen(isOpen);
     setPrevEditingId(editingTransaction?.id);
     if (isOpen) {
+      isSubmittingRef.current = false;
       if (editingTransaction) {
         setType(editingTransaction.type);
         setDate(editingTransaction.date);
@@ -175,12 +177,15 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current || isUploadingAttachment) return;
+
     const parsedAmount = parseFloat(amount);
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
       alert('Please enter a valid positive amount.');
       return;
     }
 
+    isSubmittingRef.current = true;
     onSave(
       {
         slNo: editingTransaction ? slNo : nextSlNo,
@@ -484,7 +489,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </button>
             <button
               type="submit"
-              className={`flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-white text-xs font-bold shadow-md transition-all cursor-pointer text-center ${
+              disabled={isUploadingAttachment}
+              className={`flex-1 sm:flex-none px-5 py-2.5 rounded-xl text-white text-xs font-bold shadow-md transition-all cursor-pointer text-center disabled:opacity-60 disabled:cursor-not-allowed ${
                 type === 'Income'
                   ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/30'
                   : 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/30'

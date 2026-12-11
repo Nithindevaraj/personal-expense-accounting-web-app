@@ -15,10 +15,33 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function getCachedSupabaseSession(): Session | null {
+  if (!isSupabaseConfigured || typeof window === 'undefined') return null;
+  try {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
+    const host = new URL(supabaseUrl).hostname;
+    const projectRef = host.split('.')[0];
+    if (!projectRef) return null;
+    const raw = window.localStorage.getItem(`sb-${projectRef}-auth-token`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Session | { currentSession?: Session } | null;
+    const candidate = parsed && 'currentSession' in parsed ? parsed.currentSession : parsed;
+    if (candidate && typeof candidate === 'object' && 'user' in candidate && candidate.user) {
+      return candidate as Session;
+    }
+  } catch {
+    // Ignore malformed cached auth state and fall back to async getSession()
+  }
+  return null;
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(isSupabaseConfigured);
+  const [initialCachedSession] = useState<Session | null>(() => getCachedSupabaseSession());
+  const [user, setUser] = useState<User | null>(initialCachedSession?.user ?? null);
+  const [session, setSession] = useState<Session | null>(initialCachedSession);
+  const [isLoading, setIsLoading] = useState<boolean>(
+    isSupabaseConfigured && !initialCachedSession?.user
+  );
   const [offlineDemoMode, setOfflineDemoMode] = useState<boolean>(false);
 
   useEffect(() => {

@@ -67,6 +67,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [fromDate, setFromDate] = useState<string>('');
   const [toDate, setToDate] = useState<string>('');
+  const [dateFilterMode, setDateFilterMode] = useState<'range' | 'month'>('range');
+  const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [sortField, setSortField] = useState<'slNo' | 'date' | 'amount'>('slNo');
   const [sortAsc, setSortAsc] = useState<boolean>(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -78,10 +80,14 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     if (typeFilter !== 'all') count++;
     if (tagFilter !== 'all') count++;
     if (categoryFilter !== 'all') count++;
-    if (fromDate) count++;
-    if (toDate) count++;
+    if (dateFilterMode === 'month') {
+      if (selectedMonth) count++;
+    } else {
+      if (fromDate) count++;
+      if (toDate) count++;
+    }
     return count;
-  }, [typeFilter, tagFilter, categoryFilter, fromDate, toDate]);
+  }, [typeFilter, tagFilter, categoryFilter, dateFilterMode, selectedMonth, fromDate, toDate]);
 
   // Combined categories for the filter dropdown
   const allCategories = useMemo(() => {
@@ -104,9 +110,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       }
       // Category
       if (categoryFilter !== 'all' && t.category !== categoryFilter) return false;
-      // Date Range
-      if (fromDate && t.date < fromDate) return false;
-      if (toDate && t.date > toDate) return false;
+      // Date Range or Month
+      if (dateFilterMode === 'month') {
+        if (selectedMonth && !t.date.startsWith(selectedMonth)) return false;
+      } else {
+        if (fromDate && t.date < fromDate) return false;
+        if (toDate && t.date > toDate) return false;
+      }
       // Search term
       if (searchTerm.trim()) {
         const query = searchTerm.toLowerCase();
@@ -120,7 +130,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       }
       return true;
     });
-  }, [transactions, typeFilter, tagFilter, categoryFilter, fromDate, toDate, searchTerm]);
+  }, [transactions, typeFilter, tagFilter, categoryFilter, dateFilterMode, selectedMonth, fromDate, toDate, searchTerm]);
 
   // Sorting Logic
   const sorted = useMemo(() => {
@@ -203,6 +213,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     setCategoryFilter('all');
     setFromDate('');
     setToDate('');
+    setSelectedMonth('');
   };
 
   return (
@@ -271,89 +282,54 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         </div>
       </div>
 
-      {/* Filter & Search Bar */}
+      {/* Summary & Filter Bar */}
       <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
-        {/* Search Row & Mobile Filter Toggle */}
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search description, notes, amount..."
-              className="w-full pl-9 pr-8 py-2 text-base sm:text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-medium text-slate-800"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
+        {/* 1. Top 3 Metric Cards (Inflow, Outflow, Net Delta) */}
+        <div className="grid grid-cols-3 gap-2">
+          <div className="bg-emerald-50/60 p-2 rounded-xl border border-emerald-100 text-center">
+            <span className="text-[10px] text-emerald-800 font-semibold uppercase tracking-wider block">
+              Inflow
+            </span>
+            <span className="text-xs sm:text-sm font-bold text-emerald-700 truncate block">
+              {formatINR(filteredStats.income)}
+            </span>
           </div>
 
-          {/* Mobile Filter Toggle Button */}
-          <button
-            type="button"
-            onClick={() => setIsFiltersOpen(!isFiltersOpen)}
-            className={`sm:hidden flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer shrink-0 ${
-              isFiltersOpen || activeFilterCount > 0
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                : 'bg-slate-50 border-slate-200 text-slate-700'
+          <div className="bg-rose-50/60 p-2 rounded-xl border border-rose-100 text-center">
+            <span className="text-[10px] text-rose-800 font-semibold uppercase tracking-wider block">
+              Outflow
+            </span>
+            <span className="text-xs sm:text-sm font-bold text-rose-700 truncate block">
+              {formatINR(filteredStats.expense)}
+            </span>
+          </div>
+
+          <div
+            className={`p-2 rounded-xl border text-center ${
+              filteredStats.balance >= 0
+                ? 'bg-emerald-50/40 border-emerald-200/80'
+                : 'bg-rose-50/40 border-rose-200/80'
             }`}
           >
-            <Filter className="w-3.5 h-3.5" />
-            <span>Filters</span>
-            {isFiltersOpen ? (
-              <ChevronUp className="w-3 h-3 text-slate-400" />
-            ) : (
-              <ChevronDown className="w-3 h-3 text-slate-400" />
-            )}
-          </button>
+            <span className="text-[10px] text-slate-600 font-semibold uppercase tracking-wider block">
+              Net Delta
+            </span>
+            <span
+              className={`text-xs sm:text-sm font-bold truncate block ${
+                filteredStats.balance >= 0 ? 'text-emerald-700' : 'text-rose-700'
+              }`}
+            >
+              {formatINR(filteredStats.balance)}
+            </span>
+          </div>
         </div>
 
-        {/* Quick Type Filter Chips (Mobile & Desktop) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          <button
-            type="button"
-            onClick={() => setTypeFilter('all')}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-              typeFilter === 'all'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            All Types
-          </button>
-          <button
-            type="button"
-            onClick={() => setTypeFilter('Income')}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-              typeFilter === 'Income'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200/60'
-            }`}
-          >
-            Income Only
-          </button>
-          <button
-            type="button"
-            onClick={() => setTypeFilter('Expense')}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-              typeFilter === 'Expense'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'bg-rose-50 text-rose-800 hover:bg-rose-100 border border-rose-200/60'
-            }`}
-          >
-            Expense Only
-          </button>
-        </div>
-
-        {/* Detailed Filters (Collapsible on mobile, permanent on desktop) */}
-        <div className={`${isFiltersOpen ? 'grid' : 'hidden'} sm:grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100`}>
+        {/* 2. Detailed Filters (Project, Category, Date Range / Month) */}
+        <div
+          className={`${
+            isFiltersOpen ? 'grid' : 'hidden'
+          } sm:grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100`}
+        >
           {/* Project Filter */}
           <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
@@ -409,85 +385,162 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             </select>
           </div>
 
-          {/* Date Range Inputs */}
+          {/* Date Range or Month Filter */}
           <div>
-            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-              Date Range
-            </label>
-            <div className="flex items-center gap-1.5">
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                title="From date"
-                className="w-1/2 px-2 py-2 text-base sm:text-[11px] bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden font-medium text-slate-700"
-              />
-              <span className="text-slate-400 text-xs">to</span>
-              <input
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                title="To date"
-                className="w-1/2 px-2 py-2 text-base sm:text-[11px] bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden font-medium text-slate-700"
-              />
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                {dateFilterMode === 'month' ? 'Month' : 'Date Range'}
+              </label>
+              <div className="inline-flex items-center bg-slate-100 rounded-md p-0.5 border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setDateFilterMode('range')}
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold transition-all cursor-pointer ${
+                    dateFilterMode === 'range'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Range
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDateFilterMode('month')}
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold transition-all cursor-pointer ${
+                    dateFilterMode === 'month'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Month
+                </button>
+              </div>
             </div>
+
+            {dateFilterMode === 'month' ? (
+              <input
+                type="month"
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                title="Filter by month"
+                className="w-full px-2.5 py-2 text-base sm:text-[11px] bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 font-medium text-slate-700"
+              />
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => setFromDate(e.target.value)}
+                  title="From date"
+                  className="w-1/2 px-2 py-2 text-base sm:text-[11px] bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden font-medium text-slate-700"
+                />
+                <span className="text-slate-400 text-xs">to</span>
+                <input
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                  title="To date"
+                  className="w-1/2 px-2 py-2 text-base sm:text-[11px] bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden font-medium text-slate-700"
+                />
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Filter Summary & Mobile Rollup Cards */}
-        <div className="pt-2 border-t border-slate-100 space-y-2">
-          {/* 3 Metric Cards for quick totals */}
-          <div className="grid grid-cols-3 gap-2">
-            <div className="bg-emerald-50/60 p-2 rounded-xl border border-emerald-100 text-center">
-              <span className="text-[10px] text-emerald-800 font-semibold uppercase tracking-wider block">
-                Inflow
-              </span>
-              <span className="text-xs sm:text-sm font-bold text-emerald-700 truncate block">
-                {formatINR(filteredStats.income)}
-              </span>
+        {/* 3. Search Row (Left) & Quick Type Filter Chips (Right-aligned) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <div className="flex items-center gap-2 flex-1">
+            <div className="relative flex-1 sm:max-w-sm">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search description, notes, amount..."
+                className="w-full pl-9 pr-8 py-1.5 text-base sm:text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-medium text-slate-800"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
-            <div className="bg-rose-50/60 p-2 rounded-xl border border-rose-100 text-center">
-              <span className="text-[10px] text-rose-800 font-semibold uppercase tracking-wider block">
-                Outflow
-              </span>
-              <span className="text-xs sm:text-sm font-bold text-rose-700 truncate block">
-                {formatINR(filteredStats.expense)}
-              </span>
-            </div>
-
-            <div className={`p-2 rounded-xl border text-center ${
-              filteredStats.balance >= 0
-                ? 'bg-emerald-50/40 border-emerald-200/80'
-                : 'bg-rose-50/40 border-rose-200/80'
-            }`}>
-              <span className="text-[10px] text-slate-600 font-semibold uppercase tracking-wider block">
-                Net Delta
-              </span>
-              <span className={`text-xs sm:text-sm font-bold truncate block ${
-                filteredStats.balance >= 0 ? 'text-emerald-700' : 'text-rose-700'
-              }`}>
-                {formatINR(filteredStats.balance)}
-              </span>
-            </div>
+            {/* Mobile Filter Toggle Button */}
+            <button
+              type="button"
+              onClick={() => setIsFiltersOpen(!isFiltersOpen)}
+              className={`sm:hidden flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer shrink-0 ${
+                isFiltersOpen || activeFilterCount > 0
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                  : 'bg-slate-50 border-slate-200 text-slate-700'
+              }`}
+            >
+              <Filter className="w-3.5 h-3.5" />
+              <span>Filters</span>
+              {isFiltersOpen ? (
+                <ChevronUp className="w-3 h-3 text-slate-400" />
+              ) : (
+                <ChevronDown className="w-3 h-3 text-slate-400" />
+              )}
+            </button>
           </div>
 
-          {(searchTerm ||
-            typeFilter !== 'all' ||
-            tagFilter !== 'all' ||
-            categoryFilter !== 'all' ||
-            fromDate ||
-            toDate) && (
-            <div className="flex justify-end">
+          <div className="flex items-center justify-end gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
+            <button
+              type="button"
+              onClick={() => setTypeFilter('all')}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                typeFilter === 'all'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              All Types
+            </button>
+            <button
+              type="button"
+              onClick={() => setTypeFilter('Income')}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                typeFilter === 'Income'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200/60'
+              }`}
+            >
+              Income Only
+            </button>
+            <button
+              type="button"
+              onClick={() => setTypeFilter('Expense')}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                typeFilter === 'Expense'
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'bg-rose-50 text-rose-800 hover:bg-rose-100 border border-rose-200/60'
+              }`}
+            >
+              Expense Only
+            </button>
+
+            {(searchTerm ||
+              typeFilter !== 'all' ||
+              tagFilter !== 'all' ||
+              categoryFilter !== 'all' ||
+              fromDate ||
+              toDate ||
+              selectedMonth) && (
               <button
                 type="button"
                 onClick={handleClearFilters}
-                className="text-xs font-semibold text-rose-600 hover:text-rose-800 cursor-pointer py-0.5"
+                className="text-xs font-semibold text-rose-600 hover:text-rose-800 cursor-pointer whitespace-nowrap ml-1"
               >
-                Reset All Filters
+                Reset
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
 

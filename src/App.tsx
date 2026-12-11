@@ -66,6 +66,10 @@ import {
   batchDeleteExpenses,
   markTxInFlight,
   clearTxInFlight,
+  resequenceTransactions,
+  persistResequencedExpenses,
+  updateExpenseTagInSupabase,
+  updateExpenseSubTagInSupabase,
 } from './services/expenseService';
 import {
   getProjectsFromSupabase,
@@ -105,9 +109,14 @@ export const App: React.FC = () => {
   }, [location.pathname]);
   const [accounts, setAccounts] = useState<Account[]>(getStoredAccounts);
   const [activeAccountId, setActiveAccountId] = useState<string>(getActiveAccountId);
-  const [transactions, setTransactions] = useState<Transaction[]>(() =>
-    getStoredTransactions(getActiveAccountId())
-  );
+  const [transactions, setTransactions] = useState<Transaction[]>(() => {
+    const accId = getActiveAccountId();
+    const { updated, changed } = resequenceTransactions(getStoredTransactions(accId));
+    if (changed.length > 0) {
+      saveStoredTransactions(updated, accId);
+    }
+    return updated;
+  });
   const [projects, setProjects] = useState<Project[]>(() =>
     getStoredProjects(getActiveAccountId())
   );
@@ -221,12 +230,16 @@ export const App: React.FC = () => {
   }, [isTxModalOpen]);
 
   // Fetch user expenses & projects from Supabase when authenticated, plus Realtime & tab-focus sync
+  const authUserId = user?.id;
   useEffect(() => {
-    if (!user) return;
+    if (!user || !authUserId) return;
 
     let isMounted = true;
 
+    let lastSyncAt = 0;
+
     const syncFromCloud = (showLoader = false) => {
+      lastSyncAt = Date.now();
       let loaderTimer: ReturnType<typeof setTimeout> | null = null;
       if (showLoader) {
         setIsDataLoading(true);
@@ -235,9 +248,27 @@ export const App: React.FC = () => {
           if (isMounted) setIsDataLoading(false);
         }, 5000);
       }
+
+      // Render transactions and projects immediately as each query finishes
+      // instead of blocking behind all 6 requests in Promise.all
+      const txPromise = getExpenses(activeAccountId)
+        .then((fetchedTx) => {
+          if (isMounted) setTransactions(fetchedTx);
+          return fetchedTx;
+        })
+        .finally(() => {
+          if (loaderTimer) clearTimeout(loaderTimer);
+          if (showLoader && isMounted) setIsDataLoading(false);
+        });
+
+      const projPromise = getProjectsFromSupabase(activeAccountId).then((fetchedProjects) => {
+        if (isMounted) setProjects(fetchedProjects);
+        return fetchedProjects;
+      });
+
       Promise.all([
-        getExpenses(activeAccountId),
-        getProjectsFromSupabase(activeAccountId),
+        txPromise,
+        projPromise,
         getCategoriesFromSupabase(),
         getAccountsFromSupabase(),
         getRecurringFromSupabase(),
@@ -245,16 +276,14 @@ export const App: React.FC = () => {
       ])
         .then(
           ([
-            fetchedTx,
-            fetchedProjects,
+            _fetchedTx,
+            _fetchedProjects,
             fetchedCats,
             fetchedAccounts,
             fetchedRecurring,
             fetchedTeamMembers,
           ]) => {
             if (!isMounted) return;
-            setTransactions(fetchedTx);
-            setProjects(fetchedProjects);
             setIncomeCategories(fetchedCats.incomeCategories);
             setExpenseCategories(fetchedCats.expenseCategories);
             setAccounts(fetchedAccounts);
@@ -279,8 +308,8 @@ export const App: React.FC = () => {
                 setActiveAccountId(fallbackId);
                 saveActiveAccountId(fallbackId);
                 setOnboardingDone(true);
-                getExpenses(fallbackId).then((tx) => setTransactions(tx)).catch(() => {});
-                getProjectsFromSupabase(fallbackId).then((p) => setProjects(p)).catch(() => {});
+                getExpenses(fallbackId).then((tx) => { if (isMounted) setTransactions(tx); }).catch(() => {});
+                getProjectsFromSupabase(fallbackId).then((p) => { if (isMounted) setProjects(p); }).catch(() => {});
               }
             }
 
@@ -317,10 +346,6 @@ export const App: React.FC = () => {
         )
         .catch((err) => {
           console.error('Error syncing data from Supabase:', err);
-        })
-        .finally(() => {
-          if (loaderTimer) clearTimeout(loaderTimer);
-          if (showLoader && isMounted) setIsDataLoading(false);
         });
     };
 
@@ -334,9 +359,9 @@ export const App: React.FC = () => {
       avatar: user.user_metadata?.avatar_url || prev.avatar,
     }));
 
-    // Re-sync when user switches back to this tab or app window
+    // Re-sync when user switches back to this tab or app window (throttled to avoid double focus+visibility calls)
     const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && Date.now() - lastSyncAt > 3000) {
         syncFromCloud(false);
       }
     };
@@ -526,35 +551,46 @@ export const App: React.FC = () => {
         supabase.removeChannel(globalTeamChannel);
       }
     };
-  }, [user, activeAccountId]);
+  }, [authUserId, activeAccountId]);
 
   // Transaction Handlers (Optimistic UI + Background Supabase Sync)
+  const inFlightEditsRef = useRef<Set<string>>(new Set());
+
   const handleSaveTransaction = async (
     txData: Omit<Transaction, 'id' | 'createdAt'>,
     editingId?: string
   ) => {
     if (editingId) {
-      // 1. Optimistic UI update
-      const updated = transactions.map((t) =>
-        t.id === editingId
-          ? {
-              ...t,
-              ...txData,
-            }
-          : t
-      );
-      setTransactions(updated);
-      saveStoredTransactions(updated, activeAccountId);
+      if (inFlightEditsRef.current.has(editingId)) return;
+      inFlightEditsRef.current.add(editingId);
 
-      // 2. Persist to Supabase
+      // 1. Optimistic UI update (functional update avoids stale closure)
+      setTransactions((prev) => {
+        const updated = prev.map((t) =>
+          t.id === editingId
+            ? {
+                ...t,
+                ...txData,
+              }
+            : t
+        );
+        saveStoredTransactions(updated, activeAccountId);
+        return updated;
+      });
+
+      // 2. Persist to Supabase (skip if still a temp local ID)
       try {
-        await updateExpense(editingId, txData);
+        if (!editingId.startsWith('tx-temp-')) {
+          await updateExpense(editingId, txData);
+        }
       } catch (err) {
         console.error('Error updating expense in Supabase:', err);
+      } finally {
+        inFlightEditsRef.current.delete(editingId);
       }
     } else {
       // 1. Optimistic UI insert with temporary ID
-      const tempId = `tx-temp-${Date.now()}`;
+      const tempId = `tx-temp-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
       const tempTx: Transaction = {
         ...txData,
         id: tempId,
@@ -562,20 +598,40 @@ export const App: React.FC = () => {
         createdAt: Date.now(),
       };
       markTxInFlight(tempId);
-      const updated = [tempTx, ...transactions];
-      setTransactions(updated);
-      saveStoredTransactions(updated, activeAccountId);
+      setTransactions((prev) => {
+        const updated = [tempTx, ...prev];
+        saveStoredTransactions(updated, activeAccountId);
+        return updated;
+      });
 
       // 2. Persist to Supabase and replace tempId with persistent UUID
       try {
         const savedTx = await addExpense(txData, activeAccountId);
+
+        // Synchronously update localStorage BEFORE clearing in-flight flag
+        // so concurrent Realtime/focus getExpenses() never sees stale tempId
+        const currentStored = getStoredTransactions(activeAccountId);
+        const storedWithoutDup = currentStored.filter(
+          (t) =>
+            t.id !== savedTx.id &&
+            t.id !== tempId &&
+            !(
+              t.id.startsWith('tx-temp-') &&
+              t.date === savedTx.date &&
+              t.amount === savedTx.amount &&
+              t.type === savedTx.type &&
+              t.slNo === savedTx.slNo
+            )
+        );
+        saveStoredTransactions([savedTx, ...storedWithoutDup], activeAccountId);
+
         setTransactions((prev) => {
-          // Compound check: remove duplicates by id OR matching in-flight compound signature
           const withoutDup = prev.filter(
             (t) =>
               t.id !== savedTx.id &&
               !(
                 t.id.startsWith('tx-temp-') &&
+                t.id !== tempId &&
                 t.date === savedTx.date &&
                 t.amount === savedTx.amount &&
                 t.type === savedTx.type &&
@@ -608,14 +664,17 @@ export const App: React.FC = () => {
     const target = transactions.find((t) => t.id === id);
     if (target && !canModifyTransaction(target, projects, currentUserId, teamMembers, activeAccountId)) return;
 
-    // 1. Optimistic UI update
-    const updated = transactions.filter((t) => t.id !== id);
+    // 1. Optimistic UI update + re-sequence remaining SL.NO
+    const { updated, changed } = resequenceTransactions(
+      transactions.filter((t) => t.id !== id)
+    );
     setTransactions(updated);
     saveStoredTransactions(updated, activeAccountId);
 
-    // 2. Persist to Supabase
+    // 2. Persist deletion and updated SL.NOs to Supabase
     try {
       await deleteExpense(id);
+      await persistResequencedExpenses(changed);
     } catch (err) {
       console.error('Error deleting expense from Supabase:', err);
     }
@@ -628,15 +687,18 @@ export const App: React.FC = () => {
     });
     if (allowedIds.length === 0) return;
 
-    // 1. Optimistic UI update
+    // 1. Optimistic UI update + re-sequence remaining SL.NO
     const idSet = new Set(allowedIds);
-    const updated = transactions.filter((t) => !idSet.has(t.id));
+    const { updated, changed } = resequenceTransactions(
+      transactions.filter((t) => !idSet.has(t.id))
+    );
     setTransactions(updated);
     saveStoredTransactions(updated, activeAccountId);
 
-    // 2. Persist to Supabase
+    // 2. Persist deletion and updated SL.NOs to Supabase
     try {
       await batchDeleteExpenses(allowedIds);
+      await persistResequencedExpenses(changed);
     } catch (err) {
       console.error('Error batch deleting expenses from Supabase:', err);
     }
@@ -670,12 +732,69 @@ export const App: React.FC = () => {
 
   const handleEditProject = (project: Project) => {
     if (!isCompanyAdmin) return;
+    const oldProject = projects.find((p) => p.id === project.id);
+
     setProjects((prev) => {
       const updated = prev.map((p) => (p.id === project.id ? project : p));
       saveStoredProjects(updated, activeAccountId);
       return updated;
     });
     void upsertProjectToSupabase(project, activeAccountId);
+
+    // Propagate project/sub-project rename to linked transactions and recurring rules
+    if (oldProject && oldProject.name !== project.name) {
+      const oldName = oldProject.name;
+      const newName = project.name;
+
+      if (!project.parentId) {
+        setTransactions((prev) => {
+          const updatedTx = prev.map((t) =>
+            t.tag === oldName ? { ...t, tag: newName } : t
+          );
+          saveStoredTransactions(updatedTx, activeAccountId);
+          return updatedTx;
+        });
+        void updateExpenseTagInSupabase(activeAccountId, oldName, newName);
+
+        setRecurringTransactions((prev) => {
+          const updatedRec = prev.map((r) =>
+            r.accountId === activeAccountId && r.tag === oldName
+              ? { ...r, tag: newName }
+              : r
+          );
+          saveStoredRecurringTransactions(updatedRec);
+          void saveRecurringToSupabase(updatedRec);
+          return updatedRec;
+        });
+      } else {
+        const parentProject = projects.find((p) => p.id === project.parentId);
+        const parentName = parentProject?.name || null;
+
+        setTransactions((prev) => {
+          const updatedTx = prev.map((t) =>
+            (!parentName || t.tag === parentName) && t.subTag === oldName
+              ? { ...t, subTag: newName }
+              : t
+          );
+          saveStoredTransactions(updatedTx, activeAccountId);
+          return updatedTx;
+        });
+        void updateExpenseSubTagInSupabase(activeAccountId, parentName, oldName, newName);
+
+        setRecurringTransactions((prev) => {
+          const updatedRec = prev.map((r) =>
+            r.accountId === activeAccountId &&
+            (!parentName || r.tag === parentName) &&
+            r.subTag === oldName
+              ? { ...r, subTag: newName }
+              : r
+          );
+          saveStoredRecurringTransactions(updatedRec);
+          void saveRecurringToSupabase(updatedRec);
+          return updatedRec;
+        });
+      }
+    }
   };
 
   const handleDeleteProject = (id: string) => {
@@ -694,14 +813,20 @@ export const App: React.FC = () => {
       const deletedTxIds = transactions.filter(isMatchingTx).map((t) => t.id);
       if (deletedTxIds.length > 0) {
         const deletedSet = new Set(deletedTxIds);
+        let resequencedChanged: Transaction[] = [];
         setTransactions((prev) => {
-          const remaining = prev.filter((t) => !deletedSet.has(t.id));
-          saveStoredTransactions(remaining, activeAccountId);
-          return remaining;
+          const { updated, changed } = resequenceTransactions(
+            prev.filter((t) => !deletedSet.has(t.id))
+          );
+          resequencedChanged = changed;
+          saveStoredTransactions(updated, activeAccountId);
+          return updated;
         });
-        void batchDeleteExpenses(deletedTxIds).catch((err) => {
-          console.error('Error deleting project transactions from Supabase:', err);
-        });
+        void batchDeleteExpenses(deletedTxIds)
+          .then(() => persistResequencedExpenses(resequencedChanged))
+          .catch((err) => {
+            console.error('Error deleting project transactions from Supabase:', err);
+          });
       }
     }
 
@@ -816,7 +941,11 @@ export const App: React.FC = () => {
     if (accountId === activeAccountId) return;
     setActiveAccountId(accountId);
     saveActiveAccountId(accountId);
-    setTransactions(getStoredTransactions(accountId));
+    const { updated, changed } = resequenceTransactions(getStoredTransactions(accountId));
+    if (changed.length > 0) {
+      saveStoredTransactions(updated, accountId);
+    }
+    setTransactions(updated);
     setProjects(getStoredProjects(accountId));
     setTxLedgerFilter({});
   };
